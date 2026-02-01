@@ -1,0 +1,7 @@
+[package]
+name = "benou"
+version = "0.0.1"
+entrypoint = "benou.typ"
+authors = ["Benou"]
+license = "MIT"
+description = "Benou document template for Typst"
