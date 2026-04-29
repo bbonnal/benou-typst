@@ -1,0 +1,10 @@
+# Claude Code
+CLAUDE.md
+.claude/
+
+# Typst build output
+*.pdf
+*.png
+*.svg
+*.html
+!*/assets/**
