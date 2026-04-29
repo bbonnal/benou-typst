@@ -4,7 +4,7 @@
   title: "BN-TEMP-200",
   subtitle: "High-Precision Digital Temperature Sensor",
   part-number: "BN-TEMP-200A",
-  revision: "2.1",
+  part-revision: "2.1",
   status: "Production",
   key-specs: (
     (label: "Accuracy", value: "±0.1°C (typ)"),

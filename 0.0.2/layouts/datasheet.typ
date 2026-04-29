@@ -2,6 +2,9 @@
 
 #import "../utils/colors.typ": accent-palette, set-accent, get-accent
 #import "../utils/typography.typ": font-sans
+#import "../utils/watermark.typ": draft-watermark
+#import "../utils/versioning.typ": git-stamp, has-git
+#import "../utils/docid.typ": format-doc-id
 #import "../components/tables.typ": kv-table as _kv-table
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
@@ -10,7 +13,7 @@
   title: none,
   subtitle: none,
   part-number: none,
-  revision: none,
+  part-revision: none,
   date: datetime.today(),
   status: "Preliminary",
   key-specs: (),
@@ -19,17 +22,21 @@
   logo: default-logo,
   company: "Benou",
   draft: false,
-  accent: rgb("#2C5AA0"),
+  accent: black,
   lang: "en",
+  show-git: auto,
+  doc-id: none,
+  code: "BENOU",
+  sequence: none,
+  year: none,
+  revision: none,
   body,
 ) = {
+  let show-git-stamp = if show-git == auto { has-git } else { show-git }
+  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: "Datasheet", revision: revision)
   let pal = accent-palette(accent)
 
-  let watermark-bg = if draft {
-    place(center + horizon,
-      text(size: 72pt, fill: rgb(0, 0, 0, 8), weight: "bold",
-        rotate(45deg, "DRAFT")))
-  }
+  let watermark-bg = if draft { draft-watermark("DRAFT") }
 
   set page(
     paper: "a4",
@@ -45,7 +52,7 @@
           [],
           {
             if part-number != none { text(size: 9pt, weight: "bold", part-number) }
-            if revision != none { text(size: 8pt)[ Rev. #revision] }
+            if part-revision != none { text(size: 8pt)[ Rev. #part-revision] }
             if status != none { text(size: 8pt, fill: luma(100))[ — #status] }
           },
         )
@@ -60,7 +67,7 @@
           {
             if part-number != none {
               text(size: 9pt, part-number)
-              if revision != none { text(size: 8pt)[ Rev. #revision] }
+              if part-revision != none { text(size: 8pt)[ Rev. #part-revision] }
             }
           },
         )
@@ -76,8 +83,11 @@
       grid(
         columns: (1fr, auto, 1fr),
         align: (left, center, right),
-        text(size: 7pt, fill: luma(120))[#if status != none [#status | ]#date.display("[year]-[month]-[day]")],
-        text(size: 7pt, fill: luma(120), company),
+        text(size: 7pt, fill: luma(120))[#if the-doc-id != none [#the-doc-id | ]#if status != none [#status | ]#date.display("[year]-[month]-[day]")],
+        text(size: 7pt, fill: luma(120), {
+          company
+          if show-git-stamp { linebreak(); git-stamp(size: 7pt, color: luma(120)) }
+        }),
         text(size: 7pt, fill: luma(120))[#page-num / #total],
       )
     },
@@ -169,20 +179,19 @@
   body
 }
 
-// Electrical characteristics table helper
-#let elec-table(rows, caption: none, accent: auto) = context {
+// Internal datasheet table helper
+#let _ds-table(rows, cols, header, alternating: true, caption: none, accent: auto) = context {
   let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
-  let header = ([Parameter], [Symbol], [Min], [Typ], [Max], [Unit])
 
   let content = {
     set text(size: 8pt)
     table(
-      columns: (1fr, auto, auto, auto, auto, auto),
+      columns: cols,
       stroke: 0.5pt + luma(180),
       inset: 4pt,
-      fill: (_, row) => if row == 0 { pal.light } else if calc.rem(row, 2) == 0 { pal.tint } else { white },
-      align: (left, center, center, center, center, center),
+      fill: (_, row) => if row == 0 { pal.light } else if alternating and calc.rem(row, 2) == 0 { pal.tint } else { white },
+      align: (left,) + (center,) * (cols.len() - 1),
       ..header.map(h => table.cell(text(weight: "bold", h))),
       ..rows.map(row => row.map(cell => cell)).flatten(),
     )
@@ -193,50 +202,8 @@
   } else { content }
 }
 
-// Absolute maximum ratings table helper
-#let abs-max-table(rows, caption: none, accent: auto) = context {
-  let accent = if accent == auto { get-accent() } else { accent }
-  let pal = accent-palette(accent)
-  let header = ([Parameter], [Symbol], [Rating], [Unit])
+#let elec-table(rows, caption: none, accent: auto) = _ds-table(rows, (1fr, auto, auto, auto, auto, auto), ([Parameter], [Symbol], [Min], [Typ], [Max], [Unit]), caption: caption, accent: accent)
 
-  let content = {
-    set text(size: 8pt)
-    table(
-      columns: (1fr, auto, auto, auto),
-      stroke: 0.5pt + luma(180),
-      inset: 4pt,
-      fill: (_, row) => if row == 0 { pal.light } else { white },
-      align: (left, center, center, center),
-      ..header.map(h => table.cell(text(weight: "bold", h))),
-      ..rows.map(row => row.map(cell => cell)).flatten(),
-    )
-  }
+#let abs-max-table(rows, caption: none, accent: auto) = _ds-table(rows, (1fr, auto, auto, auto), ([Parameter], [Symbol], [Rating], [Unit]), alternating: false, caption: caption, accent: accent)
 
-  if caption != none {
-    figure(content, caption: caption, kind: table, supplement: [Table])
-  } else { content }
-}
-
-// Timing characteristics table helper
-#let timing-table(rows, caption: none, accent: auto) = context {
-  let accent = if accent == auto { get-accent() } else { accent }
-  let pal = accent-palette(accent)
-  let header = ([Parameter], [Symbol], [Min], [Typ], [Max], [Unit])
-
-  let content = {
-    set text(size: 8pt)
-    table(
-      columns: (1fr, auto, auto, auto, auto, auto),
-      stroke: 0.5pt + luma(180),
-      inset: 4pt,
-      fill: (_, row) => if row == 0 { pal.light } else if calc.rem(row, 2) == 0 { pal.tint } else { white },
-      align: (left, center, center, center, center, center),
-      ..header.map(h => table.cell(text(weight: "bold", h))),
-      ..rows.map(row => row.map(cell => cell)).flatten(),
-    )
-  }
-
-  if caption != none {
-    figure(content, caption: caption, kind: table, supplement: [Table])
-  } else { content }
-}
+#let timing-table = elec-table

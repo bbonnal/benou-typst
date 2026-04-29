@@ -6,7 +6,6 @@
   author: "Benjamin Bonnal — Benou SA",
   date: datetime(year: 2026, month: 4, day: 28),
   event: "Swiss Metrology Conference 2026",
-  accent: rgb("#2C5AA0"),
 )
 
 = Introduction

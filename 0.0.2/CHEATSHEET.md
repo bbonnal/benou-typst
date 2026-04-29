@@ -19,36 +19,9 @@ All layouts use `#show: layout.with(...)` to configure, then standard Typst cont
   sequence: 1,
   revision: 1,
   draft: false,       // adds DRAFT watermark
-  accent: rgb("#2C5AA0"),
 )
 = Section Heading
 Content here.
-```
-
-### Paper (single-column academic)
-```typst
-#import "lib.typ": paper
-#show: paper.with(
-  title: "Paper Title",
-  authors: ((name: "A. Author", affiliation: 1, email: "a@b.com"),),
-  affiliations: ("University X",),
-  abstract: [Abstract text.],
-  keywords: ("kw1", "kw2"),
-  accent: rgb("#1a5276"),
-)
-```
-
-### IEEE (double-column)
-```typst
-#import "lib.typ": ieee
-#show: ieee.with(
-  title: "Paper Title",
-  authors: ((name: "A. Author", affiliation: 1),),
-  affiliations: ("University X",),
-  abstract: [Abstract text.],
-  keywords: ("kw1", "kw2"),
-  journal: "IEEE Trans. on ...",
-)
 ```
 
 ### Slides
@@ -60,7 +33,6 @@ Content here.
   author: "Name",
   date: datetime(year: 2026, month: 1, day: 15),
   event: "Conference Name",
-  accent: rgb("#2C5AA0"),
   notes: false,  // set true to show speaker notes
 )
 = Section Divider          // level-1 heading → full-color section slide
@@ -92,7 +64,7 @@ Letter body text.
 #import "lib.typ": invoice
 #show: invoice.with(
   kind: "invoice",    // or "quote"
-  number: "2026-001",
+  sequence: 1,
   date: datetime(year: 2026, month: 1, day: 15),
   due-date: datetime(year: 2026, month: 2, day: 15),
   sender-name: "Company", sender-address: [Address],
@@ -137,21 +109,6 @@ Letter body text.
 = Skills
 #cv-skill-group("Languages", "Python", "Rust", "Go")
 #cv-language("English", "Native")
-```
-
-### Book
-```typst
-#import "lib.typ": book, epigraph
-#show: book.with(
-  title: "Book Title",
-  subtitle: "Subtitle",
-  author: "Name",
-  publisher: "Publisher",
-  toc: true,
-)
-= Chapter One
-#epigraph([A quote.], attribution: [Author])
-Chapter content.
 ```
 
 ---
@@ -235,7 +192,7 @@ Chapter content.
 
 ## Equations
 
-Numbered automatically in report, paper, ieee, and book layouts.
+Numbered automatically in the report layout.
 
 ```typst
 // Display equation (auto-numbered)
@@ -246,7 +203,7 @@ $ integral_(-infinity)^(infinity) e^(-x^2) dif x = sqrt(pi) $ <eq:gauss>
 As shown in @eq:gauss, ...
 
 // Disable numbering for a layout
-#show: paper.with(equation-numbering: none)
+#show: report.with(equation-numbering: none)
 ```
 
 ---
@@ -299,7 +256,7 @@ Use the #icode[config.yaml] file to set thresholds.
 // Horizontal rule with label
 #hrule()
 #hrule(label: "Section Break")
-#hrule(label: "Part 2", accent: blue)
+#hrule(label: "Part 2", accent: luma(120))
 
 // Margin note (positioned in page margin)
 Some text here.#margin-note[Side note in the margin.]
@@ -522,7 +479,7 @@ Later, the #gls("cpu") delegates work.     // → "CPU"
 #timeline((
   timeline-entry([2024-Q1], [Project kickoff], description: [Planning and requirements.]),
   timeline-entry([2024-Q2], [v0.0.1 release]),
-  timeline-entry([2024-Q3], [v0.0.2 development], description: [8 layouts.]),
+  timeline-entry([2024-Q3], [v0.0.2 development], description: [6 layouts, B&W design system.]),
 ))
 ```
 
@@ -530,21 +487,54 @@ Later, the #gls("cpu") delegates work.     // → "CPU"
 
 ## Color System
 
-All components inherit the layout's `accent:` color automatically. To override per-component:
+Layout chrome is B&W (default accent is `black`). Semantic elements (callouts, status cells, badges) use the **benou palette**.
+
+### Benou Palette
 
 ```typst
-#styled-table(accent: red, header: ..., ...)
-#code-block("...", accent: green)
+palette.black       // #000000
+palette.blue        // #0658CF
+palette.green       // #28B464
+palette.dark-gray   // #333333
+palette.warm-gray   // #706C61
+palette.purple      // #B446A7
+palette.red         // #CE2A07
+palette.light-gray  // #D6D5D0
+palette.yellow      // #E7E65A
+palette.white       // #FFFFFF
 ```
 
-To read/set the theme programmatically:
+Softer variants (for secondary use):
 ```typst
-// Inside a context block
-#context {
-  let current = get-accent()
+palette-soft.salmon  // #f57f6c
+palette-soft.green   // #52b87a
+palette-soft.amber   // #d99530
+palette-soft.sky     // #7fb6ed
+palette-soft.pink    // #f88aaf
+palette-soft.cyan    // #32c5d2
+```
+
+### Plot Colors (for charts, graphs, data series)
+
+```typst
+// 8-color cycle: blue, red, green, purple, amber, cyan, pink, yellow
+#plot-colors        // array, use plot-colors.at(i) or cycle with calc.rem
+
+// Example with cetz or manual drawing
+#for (i, series) in data.enumerate() {
+  let color = plot-colors.at(calc.rem(i, plot-colors.len()))
+  // draw with color
 }
-// Set a new theme color
-#set-accent(rgb("#FF6600"))
+```
+
+### Accent Override
+
+```typst
+// Override at layout level
+#show: report.with(accent: palette.blue)
+
+// Override per component
+#styled-table(accent: palette.red, header: ..., ...)
 ```
 
 The `accent-palette(color)` function derives 6 shades from any color:
@@ -554,7 +544,7 @@ The `accent-palette(color)` function derives 6 shades from any color:
 
 ## Fonts
 
-Three font stacks are exported: `font-sans`, `font-serif`, `font-mono`. Override with:
+Two font stacks are exported: `font-sans`, `font-mono`. Override with:
 ```typst
 #set text(font: font-mono)
 ```

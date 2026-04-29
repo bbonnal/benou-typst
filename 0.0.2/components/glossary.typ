@@ -92,14 +92,14 @@
   let cols = if show-description { 3 } else { 2 }
   let header = if show-description {
     (
-      table.cell(fill: pal.light, text(fill: white, weight: "bold", "Acronym")),
-      table.cell(fill: pal.light, text(fill: white, weight: "bold", "Full Form")),
-      table.cell(fill: pal.light, text(fill: white, weight: "bold", "Description")),
+      table.cell(fill: pal.light, text(weight: "bold", "Acronym")),
+      table.cell(fill: pal.light, text(weight: "bold", "Full Form")),
+      table.cell(fill: pal.light, text(weight: "bold", "Description")),
     )
   } else {
     (
-      table.cell(fill: pal.light, text(fill: white, weight: "bold", "Acronym")),
-      table.cell(fill: pal.light, text(fill: white, weight: "bold", "Full Form")),
+      table.cell(fill: pal.light, text(weight: "bold", "Acronym")),
+      table.cell(fill: pal.light, text(weight: "bold", "Full Form")),
     )
   }
 

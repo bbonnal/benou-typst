@@ -1,13 +1,16 @@
 // Invoice / quote layout — clean B&W, Swiss conventions
 
 #import "../utils/typography.typ": font-sans
+#import "../utils/watermark.typ": draft-watermark
+#import "../utils/letterhead.typ": letterhead
+#import "../utils/versioning.typ": git-stamp, has-git
+#import "../utils/docid.typ": format-doc-id
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
 
 #let invoice(
   // Document type
   kind: "invoice",                   // "invoice" or "quote"
-  number: none,                      // invoice/quote number
   date: datetime.today(),
   due-date: none,                    // payment due date (invoice) or validity date (quote)
   reference: none,                   // customer PO or reference
@@ -61,10 +64,20 @@
   logo: default-logo,
   company: "Benou",
   lang: "en",
+  show-git: auto,
+
+  // Document ID
+  doc-id: none,
+  code: "BENOU",
+  sequence: none,
+  year: none,
+  revision: none,
 
   body,
 ) = {
+  let show-git-stamp = if show-git == auto { has-git } else { show-git }
   let is-quote = kind == "quote"
+  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: if is-quote { "Quote" } else { "Invoice" }, revision: revision)
   let doc-title = if is-quote {
     if lang == "de" { "Offerte" }
     else if lang == "fr" { "Devis" }
@@ -91,11 +104,7 @@
     else { "Due date" }
   }
 
-  let watermark-bg = if draft {
-    place(center + horizon,
-      text(size: 72pt, fill: rgb(0, 0, 0, 8), weight: "bold",
-        rotate(45deg, "DRAFT")))
-  }
+  let watermark-bg = if draft { draft-watermark("DRAFT") }
 
   set page(
     paper: "a4",
@@ -115,6 +124,7 @@
         }),
         text(size: 7pt, fill: luma(120), {
           if iban != none { [IBAN: #iban] }
+          if show-git-stamp { linebreak(); git-stamp(size: 7pt, color: luma(120)) }
         }),
         text(size: 7pt, fill: luma(120))[#page-num / #total],
       )
@@ -125,21 +135,7 @@
   set par(justify: false, leading: 0.6em)
 
   // === Letterhead ===
-  grid(
-    columns: (1fr, auto),
-    align: (left + bottom, right + bottom),
-    { if logo != none { image(logo, height: 2em) } },
-    {
-      set text(size: 8pt, fill: luma(80))
-      if sender-name != none { text(weight: "bold", sender-name); linebreak() }
-      if sender-address != none { sender-address; linebreak() }
-      if sender-phone != none { [Tel: #sender-phone]; linebreak() }
-      if sender-email != none { sender-email; linebreak() }
-      if sender-url != none { sender-url }
-    },
-  )
-  v(0.3em)
-  line(length: 100%, stroke: 0.5pt)
+  letterhead(logo: logo, sender-name: sender-name, sender-address: sender-address, sender-phone: sender-phone, sender-email: sender-email, sender-url: sender-url)
 
   v(8mm)
 
@@ -164,7 +160,7 @@
         stroke: none,
         inset: (x: 6pt, y: 3pt),
         align: (right, left),
-        text(fill: luma(100))[#doc-title Nr.], text(weight: "bold", if number != none { str(number) } else { "---" }),
+        text(fill: luma(100))[#doc-title Nr.], text(weight: "bold", if the-doc-id != none { the-doc-id } else { "---" }),
         text(fill: luma(100))[Date], text(date.display("[day].[month].[year]")),
         ..if due-date != none { (text(fill: luma(100), due-label), text(due-date.display("[day].[month].[year]"))) } else { () },
         ..if reference != none { (text(fill: luma(100))[Ref.], text(reference)) } else { () },
@@ -177,7 +173,7 @@
 
   // === Document title ===
   text(size: 16pt, weight: "bold", doc-title)
-  if number != none { [ Nr. #number] }
+  if the-doc-id != none { [ Nr. #the-doc-id] }
   v(1em)
 
   // === Additional body content (optional intro text) ===

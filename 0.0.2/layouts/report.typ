@@ -1,7 +1,10 @@
 // Report layout — backward-compatible refactor of the original benou.typ
 
 #import "../utils/colors.typ": set-accent
-#import "../utils/typography.typ": font-sans
+#import "../utils/typography.typ": font-sans, font-mono
+#import "../utils/watermark.typ": draft-watermark
+#import "../utils/versioning.typ": git-stamp, git-info, has-git
+#import "../utils/docid.typ": format-doc-id
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
 
@@ -15,7 +18,6 @@
   // Document ID components
   doc-id: none,
   code: "BENOU",
-  subcode: "",
   sequence: none,
   year: none,
   revision: none,
@@ -38,7 +40,7 @@
   person-in-charge: none,
 
   // New in 0.0.2
-  accent: rgb("#2C5AA0"),
+  accent: black,
   company: "Benou",
   equation-numbering: "(1)",
   lang: "en",
@@ -54,43 +56,16 @@
   bibliography-file: none,
   bibliography-style: "ieee",
 
+  // Git traceability
+  show-git: auto,
+
   // Content
   body
 ) = {
-  let type-abbrev = (
-    "General Announcement": "GA",
-    "Technical Report": "TR",
-    "Engineering Policy": "EP",
-    "Documentation": "DOC",
-    "Proposal": "PR",
-    "Datasheet": "DS",
-    "Weekly Report": "WR",
-  )
+  let show-git-stamp = if show-git == auto { has-git } else { show-git }
+  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: doc-type, revision: revision)
 
-  let the-doc-id = if doc-id != none {
-    doc-id
-  } else if sequence != none {
-    let y = if year != none { str(year).slice(2) } else { str(date.year()).slice(2) }
-    let seq-str = str(sequence)
-    let seq = "0000".slice(0, calc.max(0, 4 - seq-str.len())) + seq-str
-    let abbrev = type-abbrev.at(doc-type, default: "DOC")
-    let rev-text = if revision != none { " Rev." + str(revision) } else { "" }
-    code + subcode + "-" + y + seq + abbrev + rev-text
-  } else {
-    none
-  }
-
-  let watermark-content = if draft or confidential {
-    place(
-      center + horizon,
-      text(
-        size: 72pt,
-        fill: rgb(0, 0, 0, 10),
-        weight: "bold",
-        rotate(45deg, if draft { "DRAFT" } else { "CONFIDENTIAL" })
-      )
-    )
-  }
+  let watermark-content = if draft { draft-watermark("DRAFT") } else if confidential { draft-watermark("CONFIDENTIAL") }
 
   set page(
     paper: "a4",
@@ -126,6 +101,10 @@
               date.display("[day]/[month]/[year]")
             } else {
               [© #date.year() #company]
+            }
+            if show-git-stamp {
+              linebreak()
+              git-stamp()
             }
           },
           if not-for-publication {
@@ -272,7 +251,7 @@
 
   // Front matter (non-short only)
   if not short {
-    if revision-history.len() > 0 {
+    if revision-history.len() > 0 or show-git-stamp {
       page(header: none, footer: none)[
         #heading(outlined: false, numbering: none)[Revision History]
         #v(1em)
@@ -289,7 +268,20 @@
             entry.at("date", default: ""),
             entry.at("author", default: ""),
             entry.at("description", default: []),
-          )).flatten()
+          )).flatten(),
+          ..if show-git-stamp {(
+            text(style: "italic")[Build],
+            text(style: "italic", if git-info.date != none { git-info.date } else { [—] }),
+            text(style: "italic")[—],
+            text(style: "italic", font: font-mono, {
+              if git-info.short != none {
+                let h = git-info.short
+                if git-info.dirty { h + "*" } else { h }
+              } else { "untracked" }
+              if git-info.branch != none { [ (#git-info.branch)] }
+              if git-info.tag != none { [ #git-info.tag] }
+            }),
+          )} else {()}
         )
       ]
     }

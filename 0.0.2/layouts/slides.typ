@@ -2,6 +2,8 @@
 
 #import "../utils/colors.typ": accent-palette, set-accent, get-accent
 #import "../utils/typography.typ": font-sans
+#import "../utils/versioning.typ": git-stamp, has-git
+#import "../utils/docid.typ": format-doc-id
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
 #let _benou-notes = state("benou-notes", false)
@@ -14,36 +16,47 @@
   event: none,
   aspect-ratio: "16-9",
   logo: default-logo,
-  accent: rgb("#2C5AA0"),
+  accent: black,
   notes: false,
   company: "Benou",
   lang: "en",
+  show-git: auto,
+  doc-id: none,
+  code: "BENOU",
+  sequence: none,
+  year: none,
+  revision: none,
   body,
 ) = {
+  let show-git-stamp = if show-git == auto { has-git } else { show-git }
+  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: "Presentation", revision: revision)
   let pal = accent-palette(accent)
 
   let page-width = 254mm
   let page-height = if aspect-ratio == "4-3" { 190.5mm } else { 142.9mm }
+
+  let content-footer = context {
+    let page-num = counter(page).get().first()
+    let total = counter(page).final().first()
+    if page-num > 1 {
+      line(length: 100%, stroke: 0.5pt + pal.base)
+      v(0.2em)
+      grid(
+        columns: (1fr, auto, 1fr),
+        align: (left, center, right),
+        text(size: 8pt, fill: luma(120), { if the-doc-id != none { the-doc-id; [ | ] }; date.display("[month repr:long] [year]") }),
+        if show-git-stamp { git-stamp(size: 7pt, color: luma(140)) },
+        text(size: 8pt, fill: luma(120))[#page-num / #total],
+      )
+    }
+  }
 
   set page(
     width: page-width,
     height: page-height,
     margin: (left: 1.5cm, right: 1.5cm, top: 1.8cm, bottom: 1.2cm),
     header: none,
-    footer: context {
-      let page-num = counter(page).get().first()
-      let total = counter(page).final().first()
-      if page-num > 1 {
-        line(length: 100%, stroke: 0.5pt + pal.base)
-        v(0.2em)
-        grid(
-          columns: (1fr, 1fr),
-          align: (left, right),
-          text(size: 8pt, fill: luma(120), date.display("[month repr:long] [year]")),
-          text(size: 8pt, fill: luma(120))[#page-num / #total],
-        )
-      }
-    },
+    footer: content-footer,
   )
 
   set text(font: font-sans, size: 18pt, lang: lang)
@@ -134,20 +147,7 @@
           block(width: page-width, height: 4mm, fill: pal.base))
       }
     },
-    footer: context {
-      let page-num = counter(page).get().first()
-      let total = counter(page).final().first()
-      if page-num > 1 {
-        line(length: 100%, stroke: 0.5pt + pal.base)
-        v(0.2em)
-        grid(
-          columns: (1fr, 1fr),
-          align: (left, right),
-          text(size: 8pt, fill: luma(120), date.display("[month repr:long] [year]")),
-          text(size: 8pt, fill: luma(120))[#page-num / #total],
-        )
-      }
-    },
+    footer: content-footer,
   )
 
   _benou-notes.update(notes)

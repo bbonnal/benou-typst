@@ -2,7 +2,7 @@
 
 #show: invoice.with(
   kind: "invoice",
-  number: "2026-0042",
+  sequence: 42,
   date: datetime(year: 2026, month: 4, day: 28),
   due-date: datetime(year: 2026, month: 5, day: 28),
   reference: "PO-AC-2026-118",

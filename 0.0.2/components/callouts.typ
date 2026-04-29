@@ -1,11 +1,11 @@
-// Callout / admonition boxes
+// Callout / admonition boxes (colors from benou palette)
 
 #let _callout-defaults = (
-  note:      (color: rgb("#0969DA"), icon: [ℹ]),
-  warning:   (color: rgb("#9A6700"), icon: [⚠]),
-  tip:       (color: rgb("#1A7F37"), icon: [✓]),
-  important: (color: rgb("#8250DF"), icon: [!]),
-  caution:   (color: rgb("#CF222E"), icon: [✕]),
+  note:      (color: rgb("#0658CF"), icon: [ℹ]),
+  warning:   (color: rgb("#d99530"), icon: [⚠]),
+  tip:       (color: rgb("#28B464"), icon: [✓]),
+  important: (color: rgb("#B446A7"), icon: [!]),
+  caution:   (color: rgb("#CE2A07"), icon: [✕]),
 )
 
 #let callout(

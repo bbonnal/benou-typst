@@ -1,6 +1,9 @@
 // Business letter layout — clean B&W, Swiss SN 010130 envelope window positioning
 
 #import "../utils/typography.typ": font-sans
+#import "../utils/letterhead.typ": letterhead
+#import "../utils/versioning.typ": git-stamp, has-git
+#import "../utils/docid.typ": format-doc-id
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
 
@@ -28,9 +31,19 @@
   cc: (),
   logo: default-logo,
   lang: "en",
+  show-git: auto,
+
+  // Document ID
+  doc-id: none,
+  code: "BENOU",
+  sequence: none,
+  year: none,
+  revision: none,
 
   body,
 ) = {
+  let show-git-stamp = if show-git == auto { has-git } else { show-git }
+  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: "Letter", revision: revision)
   // SN 010130 / DIN 5008 dimensions:
   // Address window on C5/6 envelope: left edge 20mm, top edge ~48mm, width 100mm, height 35mm
   // We position the address block so it falls inside the window after folding.
@@ -40,27 +53,14 @@
     paper: "a4",
     margin: (left: 25mm, right: 20mm, top: 20mm, bottom: 25mm),
     header: none,
-    footer: none,
+    footer: if show-git-stamp { align(right, git-stamp(size: 6pt, color: luma(160))) } else { none },
   )
 
   set text(font: font-sans, size: 11pt, lang: lang)
   set par(justify: false, leading: 0.65em)
 
   // === Letterhead (top of page 1) ===
-  grid(
-    columns: (1fr, auto),
-    align: (left + bottom, right + bottom),
-    { if logo != none { image(logo, height: 2em) } },
-    {
-      set text(size: 8pt, fill: luma(80))
-      if sender-name != none { text(weight: "bold", sender-name); linebreak() }
-      if sender-address != none { sender-address; linebreak() }
-      if sender-phone != none { [Tel: #sender-phone]; linebreak() }
-      if sender-email != none { sender-email }
-    },
-  )
-  v(0.3em)
-  line(length: 100%, stroke: 0.5pt)
+  letterhead(logo: logo, sender-name: sender-name, sender-address: sender-address, sender-phone: sender-phone, sender-email: sender-email)
 
   // === Fold marks (for C5/6 envelope) ===
   // First fold at 105mm from top, second at 210mm
@@ -95,6 +95,10 @@
     if reference != none {
       linebreak()
       text(size: 9pt, fill: luma(100))[Ref: #reference]
+    }
+    if the-doc-id != none {
+      linebreak()
+      text(size: 9pt, fill: luma(100))[Doc: #the-doc-id]
     }
   }
 
