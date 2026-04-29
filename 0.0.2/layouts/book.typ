@@ -24,6 +24,7 @@
   draft: false,
   bibliography-file: none,
   bibliography-style: "chicago-author-date",
+  equation-numbering: "(1)",
   lang: "en",
   body,
 ) = {
@@ -89,6 +90,7 @@
 
   set text(font: font-serif, size: 11pt, lang: lang)
   set par(justify: true, leading: 0.7em, first-line-indent: (amount: 1.5em, all: true))
+  set math.equation(numbering: equation-numbering)
 
   show heading: set text(font: font-sans)
 

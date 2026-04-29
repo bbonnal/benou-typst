@@ -1,4 +1,4 @@
-#import "../lib.typ": book, epigraph, styled-table, note, code-block
+#import "../lib.typ": book, epigraph, styled-table, note, code-block, margin-note, hrule, kv-table
 
 #show: book.with(
   title: "Practical Metrology",
@@ -75,11 +75,21 @@ where $R_0$ is the resistance at 0°C (typically 100 Ohm for a Pt100).
 
 == Calibration Procedures
 
-Calibration establishes the relationship between sensor readings and true temperature values. A calibration typically involves comparison against a reference standard at multiple temperature points spanning the range of use.
+Calibration establishes the relationship between sensor readings and true temperature values.#margin-note[See ISO/IEC 17025 for laboratory accreditation requirements.] A calibration typically involves comparison against a reference standard at multiple temperature points spanning the range of use.
 
 #note[
   Always allow sufficient thermal stabilization time at each calibration point. A common rule of thumb is to wait at least 10 time constants after reaching the setpoint before recording data.
 ]
+
+#kv-table(
+  data: (
+    "Calibration interval": "12 months",
+    "Reference standard": "SPRT traceable to ITS-90",
+    "Number of points": "5 minimum",
+    "Stabilization criterion": "< 0.01 degrees C/min drift",
+  ),
+  caption: [Recommended calibration parameters for Pt100 sensors.],
+)
 
 = Dimensional Measurement
 
@@ -100,3 +110,7 @@ Surface texture is characterized by parameters defined in ISO 4287. The most com
 $ R_a = 1/l integral_0^l |z(x)| d x $
 
 where $l$ is the evaluation length and $z(x)$ is the profile height at position $x$.
+
+#hrule(label: "Summary", accent: luma(120))
+
+This chapter introduced the foundational principles of dimensional metrology. The next chapter will cover electrical measurement techniques.

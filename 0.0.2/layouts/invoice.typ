@@ -313,11 +313,7 @@
 
   // === Payment terms ===
   if payment-terms != none {
-    text(weight: "bold", size: 9pt)[
-      #if lang == "de" [Zahlungsbedingungen]
-      else if lang == "fr" [Conditions de paiement]
-      else [Payment terms]
-    ]
+    text(weight: "bold", size: 9pt, if lang == "de" [Zahlungsbedingungen] else if lang == "fr" [Conditions de paiement] else [Payment terms])
     linebreak()
     text(size: 9pt, payment-terms)
     v(0.5em)
@@ -325,11 +321,7 @@
 
   // === Bank details ===
   if iban != none or bank != none {
-    text(weight: "bold", size: 9pt)[
-      #if lang == "de" [Bankverbindung]
-      else if lang == "fr" [Coordonnées bancaires]
-      else [Bank details]
-    ]
+    text(weight: "bold", size: 9pt, if lang == "de" [Bankverbindung] else if lang == "fr" [Coordonnées bancaires] else [Bank details])
     v(0.2em)
     {
       set text(size: 9pt)

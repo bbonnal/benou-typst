@@ -1,6 +1,6 @@
 // Datasheet layout — technical product datasheet
 
-#import "../utils/colors.typ": accent-palette
+#import "../utils/colors.typ": accent-palette, set-accent, get-accent
 #import "../utils/typography.typ": font-sans
 #import "../components/tables.typ": kv-table as _kv-table
 
@@ -165,11 +165,13 @@
     }
   }
 
+  set-accent(accent)
   body
 }
 
 // Electrical characteristics table helper
-#let elec-table(rows, caption: none, accent: rgb("#2C5AA0")) = {
+#let elec-table(rows, caption: none, accent: auto) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
   let header = ([Parameter], [Symbol], [Min], [Typ], [Max], [Unit])
 
@@ -192,7 +194,8 @@
 }
 
 // Absolute maximum ratings table helper
-#let abs-max-table(rows, caption: none, accent: rgb("#2C5AA0")) = {
+#let abs-max-table(rows, caption: none, accent: auto) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
   let header = ([Parameter], [Symbol], [Rating], [Unit])
 
@@ -215,7 +218,8 @@
 }
 
 // Timing characteristics table helper
-#let timing-table(rows, caption: none, accent: rgb("#2C5AA0")) = {
+#let timing-table(rows, caption: none, accent: auto) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
   let header = ([Parameter], [Symbol], [Min], [Typ], [Max], [Unit])
 

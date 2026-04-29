@@ -1,6 +1,6 @@
 // Double-column IEEE-style academic paper layout
 
-#import "../utils/colors.typ": accent-palette
+#import "../utils/colors.typ": accent-palette, set-accent
 #import "../utils/typography.typ": font-serif, font-sans
 
 #let _roman-numeral(n) = {
@@ -29,6 +29,7 @@
   bibliography-file: none,
   journal: none,
   anonymous: false,
+  equation-numbering: "(1)",
   lang: "en",
   body,
 ) = {
@@ -58,6 +59,7 @@
 
   set text(font: font-serif, size: 10pt, lang: lang)
   set par(justify: true, leading: 0.52em)
+  set math.equation(numbering: equation-numbering)
 
   // Heading numbering state
   let h1-counter = counter("ieee-h1")
@@ -148,6 +150,7 @@
     v(0.5em)
   })
 
+  set-accent(accent)
   body
 
   if bibliography-file != none {

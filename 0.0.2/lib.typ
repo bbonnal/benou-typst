@@ -13,7 +13,7 @@
 #import "layouts/invoice.typ": invoice
 #import "layouts/cv.typ": cv, cv-entry, cv-skills, cv-skill-group, cv-language
 #import "layouts/book.typ": book, front-matter, main-matter, back-matter, epigraph
-#import "layouts/slides.typ": slides, slide, title-slide, section-slide, two-col-slide, image-slide, quote-slide
+#import "layouts/slides.typ": slides, slide, title-slide, section-slide, two-col-slide, image-slide, quote-slide, grid-slide, highlight-box, speaker-note
 
 // Components
 #import "components/tables.typ": styled-table, kv-table, status-table, wide-table, compact-table, scell, header-cell
@@ -21,7 +21,13 @@
 #import "components/code.typ": code-block, icode
 #import "components/callouts.typ": callout, note, warning, tip, important, caution
 #import "components/layout.typ": two-column, margin-note, hrule
+#import "components/theorems.typ": thm-rules, theorem, definition, lemma, proposition, corollary, proof, example, remark
+#import "components/algorithm.typ": algorithm, algo-func, algo-if, algo-for, algo-while, algo-return, algo-line, algo-comment
+#import "components/units.typ": qty, unit, num
+#import "components/glossary.typ": glossary-entry, gls, glspl, print-glossary
+#import "components/badges.typ": badge, pill
+#import "components/blocks.typ": blockquote, checklist, check, progress-bar, timeline, timeline-entry
 
 // Utils
-#import "utils/colors.typ": accent-palette, status-color, status-colors
+#import "utils/colors.typ": accent-palette, status-color, status-colors, get-accent, set-accent
 #import "utils/typography.typ": font-sans, font-serif, font-mono

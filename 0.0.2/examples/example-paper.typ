@@ -1,4 +1,4 @@
-#import "../lib.typ": paper, styled-table, fig, code-block
+#import "../lib.typ": paper, styled-table, fig, fig-grid, subfigure, code-block, icode, tip
 
 #show: paper.with(
   title: "Efficient Feature Extraction Using Adaptive Wavelet Transforms",
@@ -37,7 +37,7 @@ Adaptive wavelet methods have been explored in several contexts. Smith et al. pr
 
 We parameterize the mother wavelet $psi$ as a modulated Gaussian:
 
-$ psi(t) = (alpha t^2 + beta) e^(-gamma t^2) cos(omega_0 t + phi) $
+$ psi(t) = (alpha t^2 + beta) e^(-gamma t^2) cos(omega_0 t + phi) $ <eq:wavelet>
 
 where $alpha, beta, gamma, omega_0, phi$ are learnable parameters.
 
@@ -45,9 +45,10 @@ where $alpha, beta, gamma, omega_0, phi$ are learnable parameters.
 
 The full objective function combines classification loss with a regularization term:
 
-$ cal(L) = cal(L)_"cls" + lambda ||Theta - Theta_0||^2_2 $
+$ cal(L) = cal(L)_"cls" + lambda ||Theta - Theta_0||^2_2 $ <eq:loss>
 
 where $Theta$ represents the wavelet parameters and $Theta_0$ is a Morlet initialization.
+The wavelet definition in @eq:wavelet is optimized via the loss function in @eq:loss.
 
 = Experiments
 
@@ -61,6 +62,27 @@ where $Theta$ represents the wavelet parameters and $Theta_0$ is a Morlet initia
 )
 
 Results demonstrate consistent improvement across all three datasets, with the largest gains on the Earthquakes dataset, which contains highly non-stationary signals.
+
+== Ablation Study
+
+#fig-grid(
+  figures: (
+    rect(width: 100%, height: 3cm, fill: luma(245), stroke: 0.5pt + luma(200), align(center + horizon, [Training loss curve])),
+    rect(width: 100%, height: 3cm, fill: luma(245), stroke: 0.5pt + luma(200), align(center + horizon, [Validation loss curve])),
+  ),
+  captions: ("Training loss converges after 80 epochs", "Validation loss plateaus at epoch 60"),
+  caption: [Training curves for the AWT model on the ECG200 dataset.],
+)
+
+The #icode[$lambda$] regularization parameter was tuned via grid search. The optimal value of #icode[$lambda = 0.01$] balances wavelet adaptation against stability.
+
+#code-block(
+  "# Core wavelet transform step\ndef awt_forward(x, params):\n    psi = modulated_gaussian(params)\n    coeffs = convolve(x, psi, mode='same')\n    return extract_features(coeffs)",
+  lang: "python",
+  caption: [Simplified AWT forward pass.],
+)
+
+#tip[For reproducibility, we fix the random seed and use deterministic CUDA operations. Code available at the project repository.]
 
 = Conclusion
 

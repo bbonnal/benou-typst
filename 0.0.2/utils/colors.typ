@@ -21,3 +21,7 @@
   else if status == 3 or status == "fail" or status == "error" { status-colors.error }
   else { none }
 }
+
+#let _benou-accent = state("benou-accent", rgb("#2C5AA0"))
+#let get-accent() = _benou-accent.get()
+#let set-accent(color) = _benou-accent.update(color)

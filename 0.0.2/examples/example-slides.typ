@@ -1,4 +1,4 @@
-#import "../lib.typ": slides, slide, two-col-slide, quote-slide, styled-table
+#import "../lib.typ": slides, slide, two-col-slide, quote-slide, grid-slide, highlight-box, image-slide, section-slide, speaker-note, styled-table, note
 
 #show: slides.with(
   title: "Precision Temperature Measurement",
@@ -64,12 +64,60 @@ $ R(T) = R_0 (1 + alpha T) $
   attribution: [ISO/IEC Guide 98-3 (GUM)],
 )
 
+== Uncertainty Budget
+
+#grid-slide(title: "Error Sources at a Glance", columns: 2,
+  [
+    *Type A (Statistical)*
+    - Repeatability
+    - Reproducibility
+    - Short-term drift
+  ],
+  [
+    *Type B (Systematic)*
+    - Reference standard uncertainty
+    - Environmental effects
+    - Self-heating correction
+  ],
+  [
+    #highlight-box(title: "Key Insight")[
+      Type B contributions dominate in most industrial temperature measurements.
+    ]
+  ],
+  [
+    #note[GUM recommends combining both types as standard uncertainties before computing the expanded uncertainty.]
+  ],
+)
+
+#two-col-slide(title: "Lab vs. Field Calibration",
+  [
+    *Laboratory*
+    - Controlled environment
+    - Lower uncertainty
+    - Higher cost
+    - Equipment must be shipped
+  ],
+  [
+    *On-site*
+    - Real operating conditions
+    - Higher uncertainty
+    - Lower downtime
+    - Immediate feedback
+  ],
+)
+
+#speaker-note[Mention that on-site calibration is growing at 15% annually due to Industry 4.0 requirements.]
+
 == Key Takeaways
 
 - Always state measurement uncertainty
 - Calibrate at the conditions of use
 - Recalibrate at defined intervals
 - Document everything
+
+#highlight-box(title: "Remember")[
+  A measurement result without uncertainty is incomplete.
+]
 
 *Thank you!*
 

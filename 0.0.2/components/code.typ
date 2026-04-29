@@ -1,47 +1,85 @@
 // Code block and inline code utilities
 
-#import "../utils/colors.typ": accent-palette
+#import "../utils/colors.typ": accent-palette, get-accent
 #import "../utils/typography.typ": font-mono
+
+#let _lang-aliases = (
+  "csharp": "cs", "c-sharp": "cs",
+  "golang": "go",
+  "python3": "python", "py3": "python", "py": "python",
+  "rs": "rust",
+  "shell": "bash", "zsh": "bash",
+  "dockerfile": "docker",
+  "htm": "html",
+  "yml": "yaml",
+  "jsonc": "json",
+  "mysql": "sql", "postgresql": "sql", "postgres": "sql", "sqlite": "sql", "plsql": "sql",
+  "hs": "haskell",
+  "fsharp": "f#", "f-sharp": "f#",
+  "vbnet": "vb", "vb.net": "vb", "visual-basic": "vb",
+  "typ": "typst",
+  "make": "makefile",
+  "pl": "perl",
+  "rb": "ruby",
+  "kt": "kotlin",
+  "ps1": "powershell", "pwsh": "powershell",
+  "objc": "objective-c", "objective_c": "objective-c",
+  "tex": "latex",
+  "md": "markdown",
+  "ts": "typescript", "tsx": "typescript",
+  "jsx": "javascript",
+)
+
+#let _resolve-lang(lang) = {
+  if lang == none { return none }
+  let key = lower(lang)
+  _lang-aliases.at(key, default: key)
+}
 
 #let code-block(
   code,
   lang: none,
   caption: none,
   line-numbers: false,
-  accent: rgb("#2C5AA0"),
+  highlight-lines: (),
+  accent: auto,
   background: luma(248),
   font-size: 9pt,
   inset: 10pt,
   radius: 3pt,
-) = {
+) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
+  let resolved-lang = _resolve-lang(lang)
 
-  let raw-content = if type(code) == str {
-    if lang != none { raw(code, lang: lang, block: true) }
-    else { raw(code, block: true) }
-  } else {
-    code
-  }
+  let lines = if type(code) == str { code.split("\n") } else if type(code) == content and code.has("text") { code.text.split("\n") } else { (code,) }
 
   let body = {
+    set align(left)
     set text(size: font-size, font: font-mono)
-    if line-numbers {
-      let lines = if type(code) == str {
-        code.split("\n")
-      } else {
-        (repr(code),)
-      }
-      let num-width = calc.max(2, str(lines.len()).len()) * 0.6em + 0.5em
-      grid(
-        columns: (num-width, 1fr),
-        column-gutter: 0.8em,
-        ..lines.enumerate().map(((i, _line)) => (
-          align(right, text(fill: luma(160), str(i + 1))),
-          [],
-        )).flatten(),
+    if line-numbers or highlight-lines.len() > 0 {
+      let num-width = if line-numbers { calc.max(2, str(lines.len()).len()) * 0.6em + 0.5em } else { 0pt }
+      let cols = if line-numbers { (num-width, 1fr) } else { (1fr,) }
+      table(
+        columns: cols,
+        column-gutter: if line-numbers { 0.8em } else { 0pt },
+        row-gutter: 0pt,
+        stroke: none,
+        inset: (x: 0pt, y: 1pt),
+        ..lines.enumerate().map(((i, ln)) => {
+          let hl = highlight-lines.contains(i + 1)
+          let bg = if hl { pal.tint } else { none }
+          let code-cell = table.cell(fill: bg, { if resolved-lang != none { raw(ln, lang: resolved-lang) } else { raw(ln) } })
+          if line-numbers {
+            let num-cell = table.cell(fill: bg, align(right, text(fill: luma(160), str(i + 1))))
+            (num-cell, code-cell)
+          } else { (code-cell,) }
+        }).flatten(),
       )
-      place(top + left, dx: num-width + 0.8em, raw-content)
     } else {
+      let raw-content = if type(code) == str {
+        if resolved-lang != none { raw(code, lang: resolved-lang, block: true) } else { raw(code, block: true) }
+      } else { code }
       raw-content
     }
   }

@@ -1,6 +1,6 @@
 // Curriculum Vitae layout — compact, print-optimized
 
-#import "../utils/colors.typ": accent-palette
+#import "../utils/colors.typ": accent-palette, set-accent
 #import "../utils/typography.typ": font-sans
 
 #let cv(
@@ -97,6 +97,7 @@
     line(length: 100%, stroke: 1pt + pal.base)
   }
 
+  set-accent(accent)
   body
 }
 

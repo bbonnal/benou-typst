@@ -1,9 +1,10 @@
 // Presentation / slide deck layout
 
-#import "../utils/colors.typ": accent-palette
+#import "../utils/colors.typ": accent-palette, set-accent, get-accent
 #import "../utils/typography.typ": font-sans
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
+#let _benou-notes = state("benou-notes", false)
 
 #let slides(
   title: none,
@@ -14,6 +15,7 @@
   aspect-ratio: "16-9",
   logo: default-logo,
   accent: rgb("#2C5AA0"),
+  notes: false,
   company: "Benou",
   lang: "en",
   body,
@@ -148,17 +150,25 @@
     },
   )
 
+  _benou-notes.update(notes)
+  set-accent(accent)
   body
 }
 
 // Explicit slide helper
-#let slide(title: none, body) = {
+#let slide(title: none, background: none, body) = {
   pagebreak(weak: true)
+  if background != none {
+    place(top + left, dx: -1.5cm, dy: -1.8cm, image(background, width: 100% + 3cm, height: 100% + 3.0cm))
+  }
   if title != none {
-    text(size: 22pt, weight: "bold", title)
-    v(0.3em)
-    line(length: 100%, stroke: 1pt + rgb("#2C5AA0"))
-    v(0.5em)
+    context {
+      let accent = get-accent()
+      text(size: 22pt, weight: "bold", title)
+      v(0.3em)
+      line(length: 100%, stroke: 1pt + accent)
+      v(0.5em)
+    }
   }
   body
 }
@@ -168,8 +178,9 @@
   title: none,
   subtitle: none,
   author: none,
-  accent: rgb("#2C5AA0"),
-) = {
+  accent: auto,
+) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
   pagebreak(weak: true)
   set page(fill: pal.base, margin: 0pt, header: none, footer: none)
@@ -188,7 +199,8 @@
 }
 
 // Section divider slide
-#let section-slide(title, accent: rgb("#2C5AA0")) = {
+#let section-slide(title, accent: auto) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
   pagebreak(weak: true)
   set page(fill: pal.base, margin: 0pt, header: none, footer: none)
@@ -200,10 +212,13 @@
 #let two-col-slide(title: none, left, right, ratio: (1fr, 1fr)) = {
   pagebreak(weak: true)
   if title != none {
-    text(size: 22pt, weight: "bold", title)
-    v(0.3em)
-    line(length: 100%, stroke: 1pt + rgb("#2C5AA0"))
-    v(0.5em)
+    context {
+      let accent = get-accent()
+      text(size: 22pt, weight: "bold", title)
+      v(0.3em)
+      line(length: 100%, stroke: 1pt + accent)
+      v(0.5em)
+    }
   }
   grid(
     columns: ratio,
@@ -228,7 +243,8 @@
 }
 
 // Quote slide
-#let quote-slide(quote, attribution: none, accent: rgb("#2C5AA0")) = {
+#let quote-slide(quote, attribution: none, accent: auto) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
   pagebreak(weak: true)
   align(center + horizon, block(width: 80%, {
@@ -238,4 +254,58 @@
       align(right, text(size: 16pt, fill: luma(120), [--- #attribution]))
     }
   }))
+}
+
+// Grid slide — 2x2, 3-col, etc.
+#let grid-slide(title: none, columns: 2, ..cells) = {
+  pagebreak(weak: true)
+  if title != none {
+    context {
+      let accent = get-accent()
+      text(size: 22pt, weight: "bold", title)
+      v(0.3em)
+      line(length: 100%, stroke: 1pt + accent)
+      v(0.5em)
+    }
+  }
+  grid(
+    columns: (1fr,) * columns,
+    column-gutter: 1em,
+    row-gutter: 1em,
+    ..cells.pos(),
+  )
+}
+
+// Emphasis box for key points on slides
+#let highlight-box(body, title: none) = context {
+  let accent = get-accent()
+  let pal = accent-palette(accent)
+  block(
+    width: 100%,
+    fill: pal.tint,
+    stroke: (left: 3pt + pal.base),
+    radius: 3pt,
+    inset: 12pt,
+    {
+      if title != none {
+        text(weight: "bold", fill: pal.dark, title)
+        v(0.3em)
+      }
+      body
+    },
+  )
+}
+
+// Speaker note — visible only when notes: true on the slides layout
+#let speaker-note(body) = context {
+  if _benou-notes.get() {
+    v(1fr)
+    block(
+      width: 100%,
+      fill: luma(245),
+      stroke: (top: 0.5pt + luma(200)),
+      inset: 8pt,
+      text(size: 8pt, fill: luma(100), body),
+    )
+  }
 }

@@ -1,6 +1,6 @@
 // Single-column academic paper layout
 
-#import "../utils/colors.typ": accent-palette
+#import "../utils/colors.typ": accent-palette, set-accent
 #import "../utils/typography.typ": font-serif, font-sans
 
 #let paper(
@@ -16,6 +16,7 @@
   bibliography-style: "apa",
   anonymous: false,
   draft: false,
+  equation-numbering: "(1)",
   lang: "en",
   body,
 ) = {
@@ -51,6 +52,7 @@
 
   set text(font: font-serif, size: 11pt, lang: lang)
   set par(justify: true, leading: 0.65em, first-line-indent: (amount: 1.5em, all: true))
+  set math.equation(numbering: equation-numbering)
 
   show heading: set text(font: font-sans)
   set heading(numbering: "1.1.1")
@@ -141,6 +143,7 @@
   }
 
   // Body
+  set-accent(accent)
   body
 
   // Bibliography

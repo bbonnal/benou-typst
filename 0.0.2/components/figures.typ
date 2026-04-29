@@ -4,7 +4,6 @@
   body,
   caption: none,
   width: auto,
-  label: none,
   placement: none,
 ) = {
   let content = if width != auto {
@@ -27,7 +26,7 @@
 #let side-by-side(
   left,
   right,
-  captions: (none, none),
+  captions: (),
   caption: none,
   gap: 1em,
   widths: (1fr, 1fr),

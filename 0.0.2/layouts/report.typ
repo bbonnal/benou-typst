@@ -1,6 +1,6 @@
 // Report layout — backward-compatible refactor of the original benou.typ
 
-#import "../utils/colors.typ": accent-palette
+#import "../utils/colors.typ": set-accent
 #import "../utils/typography.typ": font-sans
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
@@ -40,7 +40,19 @@
   // New in 0.0.2
   accent: rgb("#2C5AA0"),
   company: "Benou",
+  equation-numbering: "(1)",
   lang: "en",
+
+  // Front matter
+  illustration: none,
+  introduction: none,
+  toc: false,
+  toc-depth: 3,
+  revision-history: (),
+
+  // Back matter
+  bibliography-file: none,
+  bibliography-style: "ieee",
 
   // Content
   body
@@ -127,6 +139,7 @@
 
   set text(font: font-sans, size: 11pt)
   set par(justify: true)
+  set math.equation(numbering: equation-numbering)
 
   show heading.where(level: 1): it => {
     pagebreak(weak: true)
@@ -186,6 +199,12 @@
       #if author != none {
         text([by #author])
         v(1em)
+      }
+
+      #if illustration != none {
+        v(1fr)
+        align(center, illustration)
+        v(1fr)
       }
 
       #if deprecated != none {
@@ -249,7 +268,56 @@
     set align(left)
   }
 
+  set-accent(accent)
+
+  // Front matter (non-short only)
+  if not short {
+    if revision-history.len() > 0 {
+      page(header: none, footer: none)[
+        #heading(outlined: false, numbering: none)[Revision History]
+        #v(1em)
+        #table(
+          columns: (auto, auto, auto, 1fr),
+          stroke: 0.5pt + luma(180),
+          inset: 8pt,
+          fill: (_, y) => if y == 0 { luma(240) },
+          table.header(
+            [*Rev.*], [*Date*], [*Author*], [*Description*],
+          ),
+          ..revision-history.map(entry => (
+            entry.at("rev", default: ""),
+            entry.at("date", default: ""),
+            entry.at("author", default: ""),
+            entry.at("description", default: []),
+          )).flatten()
+        )
+      ]
+    }
+
+    if introduction != none {
+      page(header: none, footer: none)[
+        #heading(outlined: false, numbering: none)[Introduction]
+        #v(1em)
+        #set par(justify: true)
+        #introduction
+      ]
+    }
+
+    if toc {
+      page(header: none, footer: none)[
+        #heading(outlined: false, numbering: none)[Table of Contents]
+        #v(1em)
+        #outline(indent: 1.5em, depth: toc-depth)
+      ]
+    }
+  }
+
   body
+
+  if not short and bibliography-file != none {
+    pagebreak(weak: true)
+    bibliography(bibliography-file, style: bibliography-style)
+  }
 
   if not no-disclaimer and not short {
     pagebreak()

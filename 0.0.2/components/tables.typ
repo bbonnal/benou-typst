@@ -1,6 +1,6 @@
 // Table utilities: styled, key-value, status, wide, and compact tables
 
-#import "../utils/colors.typ": accent-palette, status-color
+#import "../utils/colors.typ": accent-palette, status-color, get-accent
 
 #let header-cell(body) = {
   align(center, text(weight: "bold", body))
@@ -18,14 +18,16 @@
 #let styled-table(
   columns: (),
   header: (),
-  accent: rgb("#2C5AA0"),
+  accent: auto,
   even-fill: auto,
   odd-fill: white,
   stroke: 0.5pt,
   inset: 8pt,
   caption: none,
   ..rows,
-) = {
+) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
+  let columns = if columns == () and header.len() > 0 { (1fr,) + (auto,) * (header.len() - 1) } else { columns }
   let pal = accent-palette(accent)
   let ef = if even-fill == auto { pal.tint } else { even-fill }
 
@@ -53,11 +55,12 @@
 #let kv-table(
   data: (),
   key-width: 30%,
-  accent: rgb("#2C5AA0"),
+  accent: auto,
   stroke: 0.5pt,
   inset: 8pt,
   caption: none,
-) = {
+) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
   let pairs = if type(data) == dictionary {
     data.pairs().map(((k, v)) => (k, v))
@@ -87,12 +90,14 @@
 #let status-table(
   columns: (),
   header: (),
-  accent: rgb("#2C5AA0"),
+  accent: auto,
   stroke: 0.5pt,
   inset: 8pt,
   caption: none,
   ..rows,
-) = {
+) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
+  let columns = if columns == () and header.len() > 0 { (1fr,) + (auto,) * (header.len() - 1) } else { columns }
   let pal = accent-palette(accent)
 
   let content = table(
@@ -118,12 +123,13 @@
   row-names: (),
   color-status: none,
   cols-per-table: 10,
-  accent: rgb("#2C5AA0"),
+  accent: auto,
   stroke: 0.5pt,
   inset: 6pt,
   font-size: 8pt,
   caption: none,
-) = {
+) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
   let pal = accent-palette(accent)
   let num-cols = headers.len()
   let num-chunks = calc.ceil(num-cols / cols-per-table)
@@ -178,13 +184,15 @@
 #let compact-table(
   columns: (),
   header: (),
-  accent: rgb("#2C5AA0"),
+  accent: auto,
   font-size: 8pt,
   inset: 4pt,
   stroke: 0.5pt,
   caption: none,
   ..rows,
-) = {
+) = context {
+  let accent = if accent == auto { get-accent() } else { accent }
+  let columns = if columns == () and header.len() > 0 { (1fr,) + (auto,) * (header.len() - 1) } else { columns }
   let pal = accent-palette(accent)
 
   let content = {

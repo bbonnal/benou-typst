@@ -139,11 +139,7 @@
   // === Enclosures ===
   if enclosures.len() > 0 {
     v(2em)
-    text(weight: "bold", size: 10pt)[
-      #if lang == "de" [Beilage(n):]
-      else if lang == "fr" [Annexe(s) :]
-      else [Enclosure(s):]
-    ]
+    text(weight: "bold", size: 10pt, if lang == "de" [Beilage(n):] else if lang == "fr" [Annexe(s) :] else [Enclosure(s):])
     for enc in enclosures {
       linebreak()
       [- #enc]
@@ -153,11 +149,7 @@
   // === CC ===
   if cc.len() > 0 {
     v(1em)
-    text(weight: "bold", size: 10pt)[
-      #if lang == "de" [Kopie an:]
-      else if lang == "fr" [Copie à :]
-      else [CC:]
-    ]
+    text(weight: "bold", size: 10pt, if lang == "de" [Kopie an:] else if lang == "fr" [Copie à :] else [CC:])
     for recipient in cc {
       linebreak()
       [- #recipient]
