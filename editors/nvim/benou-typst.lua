@@ -9,6 +9,9 @@
 --     typstyle formatting (gq / vim.lsp.buf.format)
 --   - <leader>tv  cursor-synced live preview in the browser (typst-preview)
 --   - <leader>tp  pin this file as main (cross-file label completion)
+--   - <leader>tc  build a git-stamped PDF via the `benou` CLI (the preview
+--     compiles without git inputs, so the footer stamp only exists in PDFs
+--     built this way or with `benou compile` in a shell)
 --   - benou snippets (fig, grid, tab, kv, eq, …) via LuaSnip, if installed
 --
 -- Everything activates only for typst filetypes; the kit is inert elsewhere.
@@ -50,6 +53,29 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
+-- <leader>tc: async `benou compile` on this buffer. This is the only path
+-- that produces a PDF from within nvim — the live preview never writes one —
+-- so every PDF on disk carries git provenance.
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "typst",
+  callback = function(ev)
+    vim.keymap.set("n", "<leader>tc", function()
+      local file = vim.api.nvim_buf_get_name(ev.buf)
+      vim.cmd("silent! write")
+      vim.notify("benou: compiling " .. vim.fn.fnamemodify(file, ":t") .. " …")
+      vim.system({ "benou", "compile", file }, { cwd = repo_root(file) }, function(out)
+        vim.schedule(function()
+          if out.code == 0 then
+            vim.notify("benou: wrote " .. vim.fn.fnamemodify(file, ":t:r") .. ".pdf")
+          else
+            vim.notify("benou: compile failed\n" .. (out.stderr or ""), vim.log.levels.ERROR)
+          end
+        end)
+      end)
+    end, { buffer = ev.buf, desc = "Typst: benou compile (git-stamped PDF)" })
+  end,
+})
+
 return {
   -- ── LSP: tinymist ──────────────────────────────────────────────────────────
   -- nvim-lspconfig supplies the base tinymist config (via its lsp/ directory);
@@ -64,7 +90,7 @@ return {
         end,
         settings = {
           formatterMode = "typstyle",
-          -- benou-compile owns the PDF outputs; preview lives in the browser
+          -- the `benou` CLI owns the PDF outputs; preview lives in the browser
           exportPdf = "never",
         },
       })
@@ -97,7 +123,7 @@ return {
     version = "1.*",
     config = function()
       require("typst-preview").setup({
-        -- compile from the repo root — same contract as benou-compile
+        -- compile from the repo root — same contract as the `benou` CLI
         get_root = function(bufpath)
           return repo_root(bufpath)
         end,

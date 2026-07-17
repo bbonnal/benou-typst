@@ -3,7 +3,7 @@
 #import "../utils/colors.typ": set-accent
 #import "../utils/typography.typ": font-sans, font-mono
 #import "../utils/watermark.typ": draft-watermark
-#import "../utils/versioning.typ": git-stamp, git-info, has-git
+#import "../utils/versioning.typ": git-stamp, git-info, has-git, resolve-date, provenance-keywords
 #import "../utils/docid.typ": format-doc-id
 #import "../components/figures.typ": subfig-cell
 
@@ -14,7 +14,7 @@
   doc-type: "Technical Report",
   title: none,
   author: none,
-  date: datetime.today(),
+  date: auto,                        // auto → git commit date (via benou) or today
 
   // Document ID components
   doc-id: none,
@@ -61,8 +61,15 @@
   // Content
   body
 ) = {
+  let date = resolve-date(date)
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
   let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: doc-type, revision: revision)
+
+  set document(
+    title: if title != none { title } else { doc-type },
+    author: if type(author) == str { (author,) } else { () },
+    keywords: provenance-keywords(doc-id: the-doc-id),
+  )
 
   let watermark-content = if draft { draft-watermark("DRAFT") } else if confidential { draft-watermark("CONFIDENTIAL") }
 

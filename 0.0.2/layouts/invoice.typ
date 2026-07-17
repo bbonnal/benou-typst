@@ -3,7 +3,7 @@
 #import "../utils/typography.typ": font-sans
 #import "../utils/watermark.typ": draft-watermark
 #import "../utils/letterhead.typ": letterhead
-#import "../utils/versioning.typ": git-stamp, has-git
+#import "../utils/versioning.typ": git-stamp, has-git, resolve-date, provenance-keywords
 #import "../utils/docid.typ": format-doc-id
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
@@ -11,7 +11,7 @@
 #let invoice(
   // Document type
   kind: "invoice",                   // "invoice" or "quote"
-  date: datetime.today(),
+  date: auto,                        // auto → git commit date (via benou) or today
   due-date: none,                    // payment due date (invoice) or validity date (quote)
   reference: none,                   // customer PO or reference
 
@@ -75,6 +75,7 @@
 
   body,
 ) = {
+  let date = resolve-date(date)
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
   let is-quote = kind == "quote"
   let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: if is-quote { "Quote" } else { "Invoice" }, revision: revision)
@@ -105,6 +106,12 @@
   }
 
   let watermark-bg = if draft { draft-watermark("DRAFT") }
+
+  set document(
+    title: if the-doc-id != none { doc-title + " " + the-doc-id } else { doc-title },
+    author: if type(sender-name) == str { (sender-name,) } else { () },
+    keywords: provenance-keywords(doc-id: the-doc-id),
+  )
 
   set page(
     paper: "a4",

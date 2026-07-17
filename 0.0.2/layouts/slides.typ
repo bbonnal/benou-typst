@@ -2,7 +2,7 @@
 
 #import "../utils/colors.typ": accent-palette, set-accent, get-accent
 #import "../utils/typography.typ": font-sans
-#import "../utils/versioning.typ": git-stamp, has-git
+#import "../utils/versioning.typ": git-stamp, has-git, resolve-date, provenance-keywords
 #import "../utils/docid.typ": format-doc-id
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
@@ -12,7 +12,7 @@
   title: none,
   subtitle: none,
   author: none,
-  date: datetime.today(),
+  date: auto,                        // auto → git commit date (via benou) or today
   event: none,
   aspect-ratio: "16-9",
   logo: default-logo,
@@ -28,9 +28,16 @@
   revision: none,
   body,
 ) = {
+  let date = resolve-date(date)
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
   let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: "Presentation", revision: revision)
   let pal = accent-palette(accent)
+
+  set document(
+    title: if title != none { title } else { "Presentation" },
+    author: if type(author) == str { (author,) } else { () },
+    keywords: provenance-keywords(doc-id: the-doc-id),
+  )
 
   let page-width = 254mm
   let page-height = if aspect-ratio == "4-3" { 190.5mm } else { 142.9mm }

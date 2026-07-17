@@ -7,13 +7,14 @@ One file to install, three things to know. After setup you get, in any
   `typstyle` formatting — via the [tinymist] language server.
 - **`<leader>tv`** — live preview in your browser with *bidirectional* cursor
   sync: the preview follows your cursor, and clicking the preview jumps the
-  editor to that spot. Rebuilds on every keystroke; no `benou-compile`
-  involved.
+  editor to that spot. Rebuilds on every keystroke; no `benou` CLI involved.
+- **`<leader>tc`** — build the real, git-stamped PDF of the current buffer
+  via `benou compile` (async; result lands next to the file).
 - **Template snippets** — type `fig`, `grid`, `sub`, `subl`, `tab`, `kv`,
   `eq`, `note`, `alert`, `code`, `ic`, `qty`, `split`, `bib` and expand.
 
-`benou-compile watch <file>.typ` complements this: the browser preview is for
-writing; `benou-compile` produces the real PDF with the git stamp injected.
+`benou watch <file>.typ` complements this: the browser preview is for
+writing; the `benou` CLI produces the real PDF with the git stamp injected.
 
 [tinymist]: https://github.com/Myriad-Dreamin/tinymist
 
@@ -58,6 +59,7 @@ Notes:
 |---|---|
 | `<leader>tv` | Toggle the live browser preview of the current document |
 | `<leader>tp` | Pin this file as "main" — needed for `@fig:`/`@eq:` label completion across saves; do it once per session per document |
+| `<leader>tc` | Save + `benou compile` the current file (git-stamped PDF) |
 | `gq` / `vim.lsp.buf.format` | Format with typstyle |
 | `fig`⇥ | Captioned figure block, label included |
 | `grid`⇥ | Two-panel figure grid with auto-lettered subfigures |
@@ -92,13 +94,15 @@ sources = {
 (The snippets are standard VSCode-format JSON in `editors/snippets/` — any
 engine that reads that format can load them.)
 
-## How this coexists with benou-compile
+## How this coexists with the `benou` CLI
 
 The preview compiles through tinymist without the git `--input`s that
-`benou-compile` injects, so the git stamp simply doesn't show in the preview
+`benou` injects, so the git stamp simply doesn't show in the preview
 (the template defaults it away when the inputs are absent). Real PDFs come
-from `benou-compile compile <file>.typ` — the kit sets `exportPdf = "never"`
-so the LSP never writes PDFs behind your back.
+from `benou compile <file>.typ` or `<leader>tc` — the kit sets
+`exportPdf = "never"` so the LSP never writes PDFs behind your back. That
+split is deliberate: the only paths that produce a PDF go through `benou`,
+so every PDF on disk is traceable to a commit.
 
 ## Troubleshooting
 
@@ -109,6 +113,6 @@ so the LSP never writes PDFs behind your back.
   should print `1`. If the package lives elsewhere, set
   `vim.g.benou_snippets_dir` before lazy.nvim loads the spec.
 - **Slow/laggy preview on battery** — the preview recompiles on type; close
-  it (`<leader>tv`) and rely on `benou-compile watch` (rebuilds on save only).
+  it (`<leader>tv`) and rely on `benou watch` (rebuilds on save only).
 - **`:checkhealth vim.lsp` shows no tinymist** — the binary isn't on PATH;
   install via pacman, mason, or a release binary (see Setup).

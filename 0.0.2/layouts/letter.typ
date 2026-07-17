@@ -2,7 +2,7 @@
 
 #import "../utils/typography.typ": font-sans
 #import "../utils/letterhead.typ": letterhead
-#import "../utils/versioning.typ": git-stamp, has-git
+#import "../utils/versioning.typ": git-stamp, has-git, resolve-date, provenance-keywords
 #import "../utils/docid.typ": format-doc-id
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
@@ -26,7 +26,7 @@
   recipient-address: none,
 
   // Letter metadata
-  date: datetime.today(),
+  date: auto,                        // auto → git commit date (via benou) or today
   city: none,                        // place before the date: "Renens, le 17 juillet 2026"
   subject: none,
   reference: none,
@@ -50,8 +50,15 @@
 
   body,
 ) = {
+  let date = resolve-date(date)
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
   let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: "Letter", revision: revision)
+
+  set document(
+    title: if subject != none { subject } else { "Letter" },
+    author: if type(sender-name) == str { (sender-name,) } else { () },
+    keywords: provenance-keywords(doc-id: the-doc-id),
+  )
   // SN 010130 / DIN 5008 dimensions:
   // Address window on C5/6 envelope: left edge 20mm, top edge ~48mm, width 100mm, height 35mm
   // We position the address block so it falls inside the window after folding.

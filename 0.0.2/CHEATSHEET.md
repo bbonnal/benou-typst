@@ -4,6 +4,8 @@ Import: `#import "@local/benou:0.0.2": ...` (or `#import "lib.typ": ...` from in
 
 All layouts use `#show: layout.with(...)` to configure, then standard Typst content follows. Components inherit the layout's accent color automatically — no need to pass `accent:` unless overriding.
 
+Build with the `benou` CLI so the PDF carries git provenance: `benou compile <file>` / `benou watch <file>` / `benou release <file>` (strict: clean tree + tag). Scaffold with `benou new <layout> [name]`. Layouts default `date: auto` — the file's last-commit date when built through `benou`, today otherwise.
+
 ---
 
 ## Layouts

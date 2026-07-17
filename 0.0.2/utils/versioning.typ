@@ -11,6 +11,34 @@
 
 #let has-git = git-info.short != none
 
+// git dates arrive as "YYYY-MM-DD" (benou passes --date=short)
+#let git-datetime = if git-info.date != none {
+  let parts = git-info.date.split("-")
+  if parts.len() == 3 {
+    datetime(year: int(parts.at(0)), month: int(parts.at(1)), day: int(parts.at(2)))
+  } else { none }
+} else { none }
+
+// Layouts default `date: auto`: the document's last-commit date when built
+// through `benou`, today's date otherwise.
+#let resolve-date(date) = {
+  if date == auto {
+    if git-datetime != none { git-datetime } else { datetime.today() }
+  } else { date }
+}
+
+// PDF metadata keywords: doc-ID + full commit hash survive even if the
+// visible stamp is hidden or cropped (recover with `pdfinfo`).
+#let provenance-keywords(doc-id: none) = {
+  let kws = ()
+  if doc-id != none { kws.push(doc-id) }
+  if git-info.hash != none {
+    kws.push("git:" + git-info.hash + if git-info.dirty { "*" } else { "" })
+  }
+  if git-info.tag != none { kws.push("tag:" + git-info.tag) }
+  kws
+}
+
 #let git-stamp(size: 7pt, color: luma(120)) = {
   if not has-git {
     text(size: size, fill: color)[DRAFT — untracked]

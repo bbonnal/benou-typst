@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# benou — the benou document toolchain: scaffold, compile, watch, release.
+# Usage and provenance semantics: `benou --help` (usage() below) and the
+# package README, section "The benou CLI". Tests: tests/smoke.sh.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+
+die() { echo "benou: $*" >&2; exit 1; }
+
+# Newest version directory shipped in the package (0.0.1, 0.0.2, ...)
+latest_version() {
+  local v
+  v=$(find "$ROOT" -maxdepth 1 -type d -name '[0-9]*.[0-9]*.[0-9]*' -printf '%f\n' | sort -V | tail -1)
+  [ -n "$v" ] || die "no version directory found in $ROOT"
+  echo "$v"
+}
+
+usage() {
+  cat <<'EOF'
+benou — the benou document toolchain.
+
+  benou new <layout> [name]     scaffold a document (report|slides|letter|cv|invoice)
+  benou compile [flags] <file>  typst compile with git provenance injected
+  benou watch   [flags] <file>  typst watch with git provenance injected
+  benou release [flags] <file>  strict build: clean tree + tag required, hermetic fonts
+  benou cheatsheet [--path]     print the authoring reference (or its path)
+
+Provenance (compile/watch/release): git state of the *document's* repo is
+injected as --input flags (git-hash/short/branch/dirty/date/tag). git-date is
+the last-commit date of the input file itself; layouts print it via
+`date: auto`. Dirty trees render as hash*. SOURCE_DATE_EPOCH is pinned to the
+HEAD commit, so the same commit yields a byte-identical PDF.
+
+Fonts: the package's fonts/ dir is always passed via --font-path. Release
+additionally ignores system fonts so output is machine-independent
+(--system-fonts to opt out). Release flags: --allow-untagged, --system-fonts.
+
+Outside a git repo everything defaults away and documents build unstamped.
+EOF
+}
+
+# ---------------------------------------------------------------- new ------
+
+cmd_new() {
+  local layout="${1:-}" name="${2:-}"
+  local layouts="report slides letter cv invoice"
+  [ -n "$layout" ] || die "usage: benou new <${layouts// /|}> [name]"
+  case " $layouts " in
+    *" $layout "*) ;;
+    *) die "unknown layout '$layout' (expected one of: $layouts)" ;;
+  esac
+
+  local version author template target
+  version=$(latest_version)
+  template="$ROOT/templates/$layout.typ"
+  [ -f "$template" ] || die "template missing: $template"
+
+  name="${name:-$layout}"
+  name="${name%.typ}"
+  target="$name.typ"
+  [ ! -e "$target" ] || die "$target already exists, not overwriting"
+
+  author=$(git config user.name 2>/dev/null || true)
+  author="${author:-${USER:-Author}}"
+
+  sed -e "s/{{VERSION}}/$version/g" -e "s/{{AUTHOR}}/$author/g" \
+    "$template" > "$target"
+  echo "benou: created $target ($layout, @local/benou:$version)"
+
+  # Drop the agent/onboarding pointer next to the document, once per directory.
+  if [ ! -e CLAUDE.md ]; then
+    sed -e "s/{{VERSION}}/$version/g" "$ROOT/templates/CLAUDE.md" > CLAUDE.md
+    echo "benou: created CLAUDE.md (points tools and agents at the cheatsheet)"
+  fi
+
+  echo "benou: next → edit $target, then: benou watch $target"
+}
+
+# --------------------------------------------------------- git context -----
+
+# Porcelain lines minus this build's own output PDF — exact path match on
+# the field after the "XY " status prefix (plain or git-quoted), so a
+# sibling like data.pdf is never mistaken for the output a.pdf.
+filter_output() {
+  awk -v out="$1" 'substr($0, 4) != out && substr($0, 4) != "\"" out "\""'
+}
+
+# Globals set by git_context: GIT_HASH GIT_SHORT GIT_BRANCH GIT_DIRTY
+# GIT_DATE GIT_TAG GIT_EPOCH (all may be empty outside a repo)
+git_context() {
+  local file="$1" out_rel="$2" dir
+  if [ -n "$file" ] && [ -f "$file" ]; then
+    dir=$(dirname "$(readlink -f "$file")")
+  else
+    dir=$PWD
+  fi
+
+  GIT_HASH=$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)
+  GIT_SHORT=$(git -C "$dir" rev-parse --short HEAD 2>/dev/null || true)
+  GIT_BRANCH=$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null || true)
+  GIT_TAG=$(git -C "$dir" describe --tags --exact-match HEAD 2>/dev/null || true)
+  GIT_EPOCH=$(git -C "$dir" log -1 --format=%ct 2>/dev/null || true)
+
+  GIT_DIRTY=""
+  GIT_DATE=""
+  if [ -n "$GIT_HASH" ]; then
+    # Dirty = anything porcelain reports, except this build's own output PDF.
+    # (Untracked inputs — a new image, say — make the build non-reproducible,
+    # so they count. Gitignore build outputs to keep sibling PDFs quiet.)
+    local status
+    status=$(git -C "$dir" status --porcelain 2>/dev/null || true)
+    if [ -n "$out_rel" ]; then
+      status=$(printf '%s\n' "$status" | filter_output "$out_rel")
+    fi
+    if [ -n "${status//[[:space:]]/}" ]; then GIT_DIRTY="true"; else GIT_DIRTY="false"; fi
+
+    # Date of the last commit touching the document itself; repo date otherwise.
+    if [ -n "$file" ] && [ -f "$file" ]; then
+      GIT_DATE=$(git -C "$dir" log -1 --follow --format=%cd --date=short -- "$(readlink -f "$file")" 2>/dev/null || true)
+    fi
+    [ -n "$GIT_DATE" ] || GIT_DATE=$(git -C "$dir" log -1 --format=%cd --date=short 2>/dev/null || true)
+  fi
+}
+
+# First existing *.typ among the args = the document being built.
+find_input() {
+  local a
+  for a in "$@"; do
+    case "$a" in
+      *.typ) [ -f "$a" ] && { echo "$a"; return; } ;;
+    esac
+  done
+}
+
+# The output PDF this build will write (explicit OUTPUT arg, else input.pdf),
+# relative to the input's repo root — used to exclude it from the dirty check.
+find_output_rel() {
+  local input="$1"; shift
+  local prev="" a out=""
+  for a in "$@"; do
+    case "$a" in
+      *.pdf) [ "$prev" = "$input" ] && out="$a" ;;
+    esac
+    prev="$a"
+  done
+  [ -n "$out" ] || out="${input%.typ}.pdf"
+  local top
+  top=$(git -C "$(dirname "$(readlink -f "$input")")" rev-parse --show-toplevel 2>/dev/null || true)
+  if [ -n "$top" ]; then
+    realpath -m --relative-to="$top" "$out" 2>/dev/null || basename "$out"
+  else
+    basename "$out"
+  fi
+}
+
+# ------------------------------------------------------- compile/watch -----
+
+run_typst() {
+  local subcmd="$1"; shift
+  local input out_rel
+  input=$(find_input "$@" || true)
+  out_rel=""
+  [ -n "$input" ] && out_rel=$(find_output_rel "$input" "$@")
+  git_context "${input:-}" "$out_rel"
+
+  local inputs=()
+  [ -n "$GIT_HASH" ]   && inputs+=(--input "git-hash=$GIT_HASH")
+  [ -n "$GIT_SHORT" ]  && inputs+=(--input "git-short=$GIT_SHORT")
+  [ -n "$GIT_BRANCH" ] && inputs+=(--input "git-branch=$GIT_BRANCH")
+  [ -n "$GIT_DIRTY" ]  && inputs+=(--input "git-dirty=$GIT_DIRTY")
+  [ -n "$GIT_DATE" ]   && inputs+=(--input "git-date=$GIT_DATE")
+  [ -n "$GIT_TAG" ]    && inputs+=(--input "git-tag=$GIT_TAG")
+
+  # Same commit → byte-identical PDF. Respect a caller-provided epoch.
+  if [ -n "$GIT_EPOCH" ] && [ -z "${SOURCE_DATE_EPOCH:-}" ]; then
+    export SOURCE_DATE_EPOCH="$GIT_EPOCH"
+  fi
+
+  # Vendored fonts, when present, make output identical across machines.
+  # Hermetic mode (release): only vendored + typst-embedded fonts, so the
+  # PDF cannot depend on what happens to be installed locally.
+  local fonts=()
+  if [ -d "$ROOT/fonts" ]; then
+    fonts=(--font-path "$ROOT/fonts")
+    [ "${BENOU_HERMETIC:-0}" = "1" ] && fonts+=(--ignore-system-fonts)
+  fi
+
+  if [ "$subcmd" = "watch" ] && [ -n "$GIT_HASH" ]; then
+    echo "benou: git info frozen at watch start ($GIT_SHORT$([ "$GIT_DIRTY" = "true" ] && echo '*'))" \
+         "— run 'benou compile' for the final artifact" >&2
+  fi
+
+  exec typst "$subcmd" "${inputs[@]}" "${fonts[@]}" "$@"
+}
+
+# ------------------------------------------------------------- release -----
+
+cmd_release() {
+  local allow_untagged=0 hermetic=1
+  local args=()
+  local a
+  for a in "$@"; do
+    case "$a" in
+      --allow-untagged) allow_untagged=1 ;;
+      --system-fonts)   hermetic=0 ;;
+      *) args+=("$a") ;;
+    esac
+  done
+
+  local input out_rel
+  input=$(find_input "${args[@]}" || true)
+  [ -n "$input" ] || die "release: no input .typ file among the arguments"
+  out_rel=$(find_output_rel "$input" "${args[@]}")
+  git_context "$input" "$out_rel"
+
+  [ -n "$GIT_HASH" ] || die "release: $input is not inside a git repository — a release build must be traceable to a commit"
+  if [ "$GIT_DIRTY" = "true" ]; then
+    echo "benou: release refused — working tree is dirty:" >&2
+    git -C "$(dirname "$(readlink -f "$input")")" status --porcelain | filter_output "$out_rel" | sed 's/^/    /' >&2
+    die "commit (or stash) first; gitignore build outputs if PDFs are listed"
+  fi
+  if [ -z "$GIT_TAG" ] && [ "$allow_untagged" -ne 1 ]; then
+    die "release: HEAD ($GIT_SHORT) carries no tag — tag it (git tag <name>) or pass --allow-untagged"
+  fi
+
+  echo "benou: release build from ${GIT_TAG:-$GIT_SHORT} (clean tree)" >&2
+  BENOU_HERMETIC=$hermetic run_typst compile "${args[@]}"
+}
+
+# ---------------------------------------------------------- cheatsheet -----
+
+cmd_cheatsheet() {
+  local sheet
+  sheet="$ROOT/$(latest_version)/CHEATSHEET.md"
+  [ -f "$sheet" ] || die "cheatsheet not found: $sheet"
+  if [ "${1:-}" = "--path" ]; then echo "$sheet"; else cat "$sheet"; fi
+}
+
+# -------------------------------------------------------------- main -------
+
+case "${1:-}" in
+  -h|--help|help) usage ;;
+  new)            shift; cmd_new "$@" ;;
+  compile)        shift; run_typst compile "$@" ;;
+  watch)          shift; run_typst watch "$@" ;;
+  release)        shift; cmd_release "$@" ;;
+  cheatsheet)     shift; cmd_cheatsheet "$@" ;;
+  "")             usage; exit 1 ;;
+  *)              run_typst compile "$@" ;;   # `benou file.typ` just works
+esac

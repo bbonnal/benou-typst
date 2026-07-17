@@ -1,6 +1,6 @@
 #import "../utils/colors.typ": accent-palette, set-accent
 #import "../utils/typography.typ": font-sans
-#import "../utils/versioning.typ": git-stamp, has-git
+#import "../utils/versioning.typ": git-stamp, has-git, resolve-date, provenance-keywords
 #import "../utils/docid.typ": format-doc-id
 
 #let cv(
@@ -26,8 +26,17 @@
   body,
 ) = {
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
-  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: datetime.today(), doc-type: "CV", revision: revision)
+  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: resolve-date(auto), doc-type: "CV", revision: revision)
   let pal = accent-palette(accent)
+
+  set document(
+    title: {
+      let t = if name != none { name } else { "CV" }
+      if title != none { t + " — " + title } else { t }
+    },
+    author: if type(name) == str { (name,) } else { () },
+    keywords: provenance-keywords(doc-id: the-doc-id),
+  )
 
   set page(paper: paper, margin: 1cm, footer: if the-doc-id != none or show-git-stamp { align(right, { if the-doc-id != none { text(size: 6pt, fill: luma(160), the-doc-id) }; if the-doc-id != none and show-git-stamp { text(size: 6pt, fill: luma(160))[ | ] }; if show-git-stamp { git-stamp(size: 6pt, color: luma(160)) } }) } else { none })
   set text(font: font-sans, size: 9pt, lang: lang)

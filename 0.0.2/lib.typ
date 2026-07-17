@@ -34,5 +34,5 @@
 #import "utils/colors.typ": palette, palette-soft, plot-colors, accent-palette, status-color, status-colors
 #import "utils/typography.typ": font-sans, font-mono
 
-// Git traceability (populated by benou-compile)
+// Git traceability (populated by the `benou` CLI)
 #import "utils/versioning.typ": git-stamp, git-info, has-git

@@ -12,9 +12,19 @@ Five document layouts and the shared components they need, in minimal black & wh
 | **CV** | `cv` | Compact curriculum vitae with entries, skill groups, and languages |
 | **Invoice** | `invoice` | Invoice / quotation with itemized table, VAT, Swiss 5-Rappen rounding |
 
-All layouts share the same chrome: black & white by default (`accent: black`), the doc-ID system (`code` + `sequence` → `BENOU-26-0001-TR`), optional git build stamps via `benou-compile`, and multilingual labels (`lang: "en" | "fr" | "de"` where it matters).
+All layouts share the same chrome: black & white by default (`accent: black`), the doc-ID system (`code` + `sequence` → `BENOU-26-0001-TR`), git provenance via the `benou` CLI, and multilingual labels (`lang: "en" | "fr" | "de"` where it matters).
 
 ## Quick Start
+
+Scaffold a ready-to-edit document (also drops a `CLAUDE.md` that points tools
+and agents at the cheatsheet):
+
+```sh
+benou new report my-report      # or: slides | letter | cv | invoice
+benou watch my-report.typ       # rebuild on save
+```
+
+Or by hand:
 
 ```typst
 #import "@local/benou:0.0.2": report, styled-table, note
@@ -274,34 +284,68 @@ See the [cheatsheet](0.0.2/CHEATSHEET.md) for copy-paste syntax of every compone
   examples/
     example-{layout}.typ        One example per layout
     example-helpers.typ         Component tour
-benou-compile                   typst wrapper that injects git metadata
+benou                           CLI: new / compile / watch / release / cheatsheet
+templates/                      Scaffolds used by `benou new` (+ CLAUDE.md stub)
+fonts/                          Vendored Source Sans 3 + JetBrainsMono NF (OFL)
+tests/smoke.sh                  End-to-end CLI + provenance test suite
 preview-all.sh                  Compile all examples into one HTML preview
 editors/
   nvim/benou-typst.lua          Neovim kit (tinymist LSP, preview, snippets)
   snippets/typst.json           Template snippets (VSCode format)
 ```
 
-## Building with Git Metadata
+## The `benou` CLI
 
-Most documents live inside a project repository as its documentation.
-`benou-compile` wraps `typst` and injects the repo's git state as `--input`
-flags (`git-hash`, `git-short`, `git-branch`, `git-dirty`, `git-date`,
-`git-tag`), which the layouts turn into the footer stamp and the report's
-revision-history build row:
+Most documents live inside a project repository as its documentation. The
+`benou` script (repo root) wraps `typst` so every PDF is traceable to a
+commit:
 
 ```sh
-benou-compile compile my-doc.typ       # one-shot build
-benou-compile watch my-doc.typ         # rebuild on save
+benou new <layout> [name]     # scaffold a document + CLAUDE.md pointer
+benou compile my-doc.typ      # one-shot build with git provenance
+benou watch my-doc.typ        # rebuild on save (git info frozen at start)
+benou release my-doc.typ      # strict build: clean tree + tag required
+benou cheatsheet              # print the authoring reference (--path for the file)
 ```
 
+What `compile` injects (as `--input` flags the layouts read):
+
+- `git-hash`, `git-short`, `git-branch`, `git-tag` — HEAD of the *document's*
+  repo (resolved from the input file's directory, not the cwd).
+- `git-date` — the last-commit date **of the input file itself**, so each
+  document in a repo carries its own date. Layouts default `date: auto`,
+  which prints this instead of the build day; pass an explicit `date:` to
+  override.
+- `git-dirty` — `true` when `git status --porcelain` reports anything
+  (untracked inputs count; this build's own output PDF is excluded). Renders
+  as a `*` after the hash.
+
+It also sets `SOURCE_DATE_EPOCH` to the HEAD commit timestamp, so the same
+commit produces a **byte-identical PDF**, and the layouts embed the doc-ID +
+full hash into the PDF keywords (`pdfinfo` recovers provenance even if the
+footer is hidden).
+
+`release` is the enforcement point: it refuses dirty trees and untagged
+commits (`--allow-untagged` to override), and builds **hermetically** — only
+the vendored `fonts/` plus typst's embedded fonts, no system fonts
+(`--system-fonts` to opt out) — so a deliverable PDF can always be
+regenerated, byte for byte, from its commit on any machine.
+
 Outside a git repo (or through a plain `typst compile`) the inputs default
-away and the stamp is simply omitted.
+away, `date: auto` falls back to today, and the stamp is simply omitted.
+
+To put `benou` on PATH, symlink it (or add a shim in your dotfiles bin):
+
+```sh
+ln -s ~/.local/share/typst/packages/local/benou/benou ~/.local/bin/benou
+```
 
 ## Editor Integration (neovim)
 
 `editors/nvim/benou-typst.lua` is a self-contained lazy.nvim spec: tinymist
 LSP (completion, diagnostics, typstyle formatting), `<leader>tv` live browser
-preview with cursor sync, `<leader>tp` to pin the main file, and the template
+preview with cursor sync, `<leader>tp` to pin the main file, `<leader>tc` to
+build the git-stamped PDF via the `benou` CLI, and the template
 snippets (`fig`, `grid`, `tab`, `kv`, `eq`, `note`, `alert`, …). Requires
 neovim ≥ 0.11.
 
@@ -314,11 +358,20 @@ See `editors/nvim/README.md` for setup and troubleshooting.
 
 ## Fonts
 
-Layouts use fallback font stacks: `font-sans` (Source Sans 3 → Source Sans Pro) and `font-mono` (JetBrainsMono NF → DejaVu Sans Mono). If the preferred font is not installed, Typst tries the next one in the list.
+Both primary fonts — Source Sans 3 (`font-sans`) and JetBrainsMono NF
+(`font-mono`) — are **vendored** in `fonts/` (SIL OFL, license texts
+included), and the `benou` CLI always passes `--font-path fonts/`, so
+documents render identically on any machine with the package installed.
+`benou release` goes further and ignores system fonts entirely. Under plain
+`typst compile` the stacks fall back to whatever is installed (`font-mono`
+falls back to typst's embedded DejaVu Sans Mono).
 
-## Building Examples
+## Building Examples & Tests
 
 ```sh
+# End-to-end test of the CLI + provenance features (run after any change)
+tests/smoke.sh
+
 # Compile all examples into a single HTML preview page
 ./preview-all.sh
 
