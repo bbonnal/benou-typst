@@ -182,16 +182,25 @@
   if items.len() > 0 {
     v(0.5em)
 
-    // === Helper: format number with 2 decimals ===
+    // === Helper: format amount, 2 decimals, Swiss grouping (12'500.00) ===
     let fmt(n) = {
       let s = str(calc.round(n * 100) / 100)
-      if not s.contains(".") { s + ".00" }
-      else {
-        let parts = s.split(".")
-        let decimals = parts.at(1)
-        if decimals.len() == 1 { s + "0" }
-        else { s }
+      let parts = s.split(".")
+      let int-part = parts.at(0)
+      let neg = int-part.starts-with("-")
+      if neg { int-part = int-part.slice(1) }
+      let digits = int-part.clusters()
+      let grouped = ()
+      let i = digits.len()
+      while i > 0 {
+        let start = calc.max(0, i - 3)
+        grouped.push(digits.slice(start, i).join())
+        i = start
       }
+      int-part = grouped.rev().join("'")
+      let dec = if parts.len() > 1 { parts.at(1) } else { "" }
+      if dec.len() == 0 { dec = "00" } else if dec.len() == 1 { dec = dec + "0" }
+      (if neg { "-" } else { "" }) + int-part + "." + dec
     }
 
     // === Items table ===

@@ -73,6 +73,17 @@
     }
   }
 
+  // "u" as micro shorthand: um, us, uA, uF, … → µm, µs, µA, µF
+  if base.starts-with("u") and base.len() > 1 {
+    let remainder = base.slice(1)
+    if remainder in _si-units or remainder in _si-unit-symbols {
+      let unit-text = if remainder in _si-unit-symbols { _si-unit-symbols.at(remainder) } else { _si-units.at(remainder) }
+      let rendered = text(style: "normal", [#sym.mu#unit-text])
+      if exp != none { rendered = [#rendered#_format-exponent(exp)] }
+      return rendered
+    }
+  }
+
   for prefix-key in ("da", "T", "G", "M", "k", "h", "d", "c", "m", "n", "p", "f", "a") {
     if base.starts-with(prefix-key) and base.len() > prefix-key.len() {
       let remainder = base.slice(prefix-key.len())

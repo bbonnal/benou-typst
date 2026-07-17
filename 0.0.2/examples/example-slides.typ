@@ -120,4 +120,4 @@ $ R(T) = R_0 (1 + alpha T) $
 
 *Thank you!*
 
-Contact: benjamin.bonnal\@petitpierre.ch
+Contact: info\@benou.ch

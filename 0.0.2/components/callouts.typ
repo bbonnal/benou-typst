@@ -1,11 +1,14 @@
 // Callout / admonition boxes (colors from benou palette)
 
+#import "../utils/colors.typ": palette, palette-soft
+
 #let _callout-defaults = (
-  note:      (color: rgb("#0658CF"), icon: [ℹ]),
-  warning:   (color: rgb("#d99530"), icon: [⚠]),
-  tip:       (color: rgb("#28B464"), icon: [✓]),
-  important: (color: rgb("#B446A7"), icon: [!]),
-  caution:   (color: rgb("#CE2A07"), icon: [✕]),
+  note:      (color: palette.blue, icon: [ℹ]),
+  warning:   (color: palette-soft.amber, icon: [⚠]),
+  tip:       (color: palette.green, icon: [✓]),
+  important: (color: palette.purple, icon: [!]),
+  caution:   (color: palette.red, icon: [✕]),
+  alert:     (color: palette.red, icon: [⚠]),
 )
 
 #let callout(
@@ -46,3 +49,4 @@
 #let tip(body, title: auto) = callout(body, kind: "tip", title: title)
 #let important(body, title: auto) = callout(body, kind: "important", title: title)
 #let caution(body, title: auto) = callout(body, kind: "caution", title: title)
+#let alert(body, title: auto) = callout(body, kind: "alert", title: title)

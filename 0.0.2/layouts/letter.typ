@@ -7,12 +7,19 @@
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
 
+// datetime.display() always prints English month names, so fr/de spell them out
+#let _month-names = (
+  fr: ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"),
+  de: ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"),
+)
+
 #let letter(
   // Sender info (displayed in letterhead)
   sender-name: "Benou",
   sender-address: none,
   sender-phone: none,
   sender-email: none,
+  sender-url: none,
 
   // Recipient
   recipient-name: none,
@@ -20,6 +27,7 @@
 
   // Letter metadata
   date: datetime.today(),
+  city: none,                        // place before the date: "Renens, le 17 juillet 2026"
   subject: none,
   reference: none,
   salutation: none,
@@ -60,7 +68,7 @@
   set par(justify: false, leading: 0.65em)
 
   // === Letterhead (top of page 1) ===
-  letterhead(logo: logo, sender-name: sender-name, sender-address: sender-address, sender-phone: sender-phone, sender-email: sender-email)
+  letterhead(logo: logo, sender-name: sender-name, sender-address: sender-address, sender-phone: sender-phone, sender-email: sender-email, sender-url: sender-url)
 
   // === Fold marks (for C5/6 envelope) ===
   // First fold at 105mm from top, second at 210mm
@@ -85,10 +93,13 @@
   // === Date and reference (right-aligned) ===
   {
     set align(right)
+    if city != none {
+      if lang == "fr" { [#city, le ] } else { [#city, ] }
+    }
     if lang == "de" {
-      text(date.display("[day]. [month repr:long] [year]"))
+      [#date.day(). #_month-names.de.at(date.month() - 1) #date.year()]
     } else if lang == "fr" {
-      text(date.display("[day] [month repr:long] [year]"))
+      [#date.day() #_month-names.fr.at(date.month() - 1) #date.year()]
     } else {
       text(date.display("[month repr:long] [day], [year]"))
     }

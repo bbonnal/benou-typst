@@ -1,0 +1,139 @@
+{
+  "Figure": {
+    "prefix": "fig",
+    "description": "Captioned, referenceable figure",
+    "body": [
+      "#fig(",
+      "  image(\"assets/${1:name}.png\"),",
+      "  caption: [${2:Caption.}],",
+      ") <fig:$1>",
+      "$0"
+    ]
+  },
+  "Figure grid (2 panels)": {
+    "prefix": "grid",
+    "description": "Two related panels under one figure number, auto-lettered (a)/(b)",
+    "body": [
+      "#fig-grid(",
+      "  subfig(image(\"assets/${1:left}.png\"), caption: [${2:Left panel.}]),",
+      "  subfig(image(\"assets/${3:right}.png\"), caption: [${4:Right panel.}]),",
+      "  caption: [${5:What the pair shows together.}],",
+      ") <fig:${6:pair}>",
+      "$0"
+    ]
+  },
+  "Subfigure cell": {
+    "prefix": "sub",
+    "description": "One fig-grid cell",
+    "body": [
+      "subfig(image(\"assets/${1:name}.png\"), caption: [${2:Panel caption.}]),"
+    ]
+  },
+  "Subfigure cell with label": {
+    "prefix": "subl",
+    "description": "A labelled fig-grid cell — @fig:x-a renders \"Figure N(a)\"",
+    "body": [
+      "[#subfig(image(\"assets/${1:name}.png\"), caption: [${2:Panel caption.}]) <fig:${3:x-a}>],"
+    ]
+  },
+  "Styled table": {
+    "prefix": "tab",
+    "description": "Numbered, referenceable table; columns come from the header; string cells",
+    "body": [
+      "#styled-table(",
+      "  header: (\"${1:Parameter}\", \"${2:Value}\", \"${3:Unit}\"),",
+      "  (\"${4:Diameter}\", \"${5:12.00}\", \"${6:mm}\"),",
+      "  caption: [${7:Caption.}],",
+      ") <tab:${8:name}>",
+      "$0"
+    ]
+  },
+  "Key/value table": {
+    "prefix": "kv",
+    "description": "Instrument / part / operator / conditions block",
+    "body": [
+      "#kv-table((",
+      "  \"Instrument\": [${1:…}],",
+      "  \"Part\":       [${2:…}],",
+      "  \"Operator\":   [${3:…}],",
+      "  \"Conditions\": [${4:20 °C, 45 % RH}],",
+      "))",
+      "$0"
+    ]
+  },
+  "Display equation": {
+    "prefix": "eq",
+    "description": "Numbered display equation with label (reference with @eq:name)",
+    "body": [
+      "$ ${1:y = f(x)} $ <eq:${2:name}>",
+      "$0"
+    ]
+  },
+  "Note callout": {
+    "prefix": "note",
+    "description": "Callout for remarks and methodological notes",
+    "body": [
+      "#note(title: [${1:Note}])[${2:Body.}]",
+      "$0"
+    ]
+  },
+  "Alert callout": {
+    "prefix": "alert",
+    "description": "Callout for warnings and limitations",
+    "body": [
+      "#alert(title: [${1:Limitation}])[${2:Body.}]",
+      "$0"
+    ]
+  },
+  "Code listing (captioned)": {
+    "prefix": "code",
+    "description": "Captioned, referenceable listing",
+    "body": [
+      "#code-block(```${1:python}",
+      "${2:code}",
+      "```, caption: [${3:Caption.}]) <lst:${4:name}>",
+      "$0"
+    ]
+  },
+  "Inline code chip": {
+    "prefix": "ic",
+    "description": "Boxed inline code chip",
+    "body": [
+      "#icode(\"${1:identifier}\")$0"
+    ]
+  },
+  "SI quantity": {
+    "prefix": "qty",
+    "description": "Number + upright unit",
+    "body": [
+      "#qty(${1:12.5}, \"${2:um}\")$0"
+    ]
+  },
+  "Split table (wide, status colours)": {
+    "prefix": "split",
+    "description": "Wide table chunked into blocks with good/warn/bad cells",
+    "body": [
+      "#split-table(",
+      "  \"${1:Char.}\",",
+      "  (${2:\"P1\", \"P2\"}),",
+      "  (",
+      "    (${3:[0.70], [0.71]}),",
+      "  ),",
+      "  (${4:\"Ø ext.\"}),",
+      "  status: (",
+      "    (${5:\"good\", \"warn\"}),",
+      "  ),",
+      "  caption: [${6:Caption.}],",
+      ") <tab:${7:name}>",
+      "$0"
+    ]
+  },
+  "Bibliography": {
+    "prefix": "bib",
+    "description": "Bibliography from the document's refs.bib (cite with @key)",
+    "body": [
+      "#bibliography(\"refs.bib\", style: \"ieee\")",
+      "$0"
+    ]
+  }
+}

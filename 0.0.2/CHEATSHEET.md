@@ -1,6 +1,6 @@
 # Benou Typst Library — Cheatsheet
 
-Import: `#import "lib.typ": ...` (or `#import "@preview/benou:0.0.2": ...` when published).
+Import: `#import "@local/benou:0.0.2": ...` (or `#import "lib.typ": ...` from inside the package).
 
 All layouts use `#show: layout.with(...)` to configure, then standard Typst content follows. Components inherit the layout's accent color automatically — no need to pass `accent:` unless overriding.
 
@@ -10,7 +10,7 @@ All layouts use `#show: layout.with(...)` to configure, then standard Typst cont
 
 ### Report
 ```typst
-#import "lib.typ": report
+#import "@local/benou:0.0.2": report
 #show: report.with(
   title: "My Report",
   author: "Name",
@@ -19,6 +19,7 @@ All layouts use `#show: layout.with(...)` to configure, then standard Typst cont
   sequence: 1,
   revision: 1,
   draft: false,       // adds DRAFT watermark
+  heading-numbering: "1.1",  // numbered sections (default: none)
 )
 = Section Heading
 Content here.
@@ -26,7 +27,7 @@ Content here.
 
 ### Slides
 ```typst
-#import "lib.typ": slides, grid-slide, highlight-box, speaker-note
+#import "@local/benou:0.0.2": slides, grid-slide, highlight-box, speaker-note
 #show: slides.with(
   title: "Deck Title",
   subtitle: "Subtitle",
@@ -43,13 +44,14 @@ Content here.
 
 ### Letter
 ```typst
-#import "lib.typ": letter
+#import "@local/benou:0.0.2": letter
 #show: letter.with(
   sender-name: "Company",
   sender-address: [Street \ City],
   sender-email: "email@example.com",
   recipient-name: [Dr. Name],
   recipient-address: [Company \ Street \ City],
+  city: "Renens",   // → "Renens, le 17 juillet 2026" (fr) / "Renens, July 17, 2026"
   subject: [Subject Line],
   salutation: [Dear Dr. Name,],
   closing: [Yours sincerely,],
@@ -59,9 +61,25 @@ Content here.
 Letter body text.
 ```
 
+### CV
+```typst
+#import "@local/benou:0.0.2": cv, cv-entry, cv-skill-group, cv-language
+#show: cv.with(
+  name: "Full Name",
+  title: "Job Title",
+  email: "email@example.com",
+  phone: "+41 ...",
+)
+= Experience
+#cv-entry(title: "Role", organization: "Company", start-date: "2020", end-date: "Present", description: [- Did X \ - Did Y])
+= Skills
+#cv-skill-group("Languages", "Python", "Rust", "Go")
+#cv-language("English", "Native")
+```
+
 ### Invoice
 ```typst
-#import "lib.typ": invoice
+#import "@local/benou:0.0.2": invoice
 #show: invoice.with(
   kind: "invoice",    // or "quote"
   sequence: 1,
@@ -81,36 +99,6 @@ Letter body text.
 )
 ```
 
-### Datasheet
-```typst
-#import "lib.typ": datasheet, elec-table, abs-max-table
-#show: datasheet.with(
-  title: "Part Name",
-  part-number: "PN-001",
-  revision: "1.0",
-  status: "Preliminary",
-  key-specs: ((label: "Voltage", value: "3.3V"), (label: "Current", value: "10mA")),
-  features: ([Low power], [Small package]),
-  applications: ([IoT], [Sensors]),
-)
-```
-
-### CV
-```typst
-#import "lib.typ": cv, cv-entry, cv-skill-group, cv-language
-#show: cv.with(
-  name: "Full Name",
-  title: "Job Title",
-  email: "email@example.com",
-  phone: "+41 ...",
-)
-= Experience
-#cv-entry(title: "Role", organization: "Company", start-date: "2020", end-date: "Present", description: [- Did X \ - Did Y])
-= Skills
-#cv-skill-group("Languages", "Python", "Rust", "Go")
-#cv-language("English", "Native")
-```
-
 ---
 
 ## Tables — Which one?
@@ -118,10 +106,10 @@ Letter body text.
 | Function | Use when | Simplest call |
 |----------|----------|--------------|
 | `styled-table` | General data table | `styled-table(header: ([A], [B]), [a1], [b1])` |
-| `kv-table` | Key-value / properties | `kv-table(data: (key: "val", k2: "v2"))` |
-| `status-table` | Pass/warn/fail cells | `status-table(header: (...), ..., scell([OK], status: "pass"))` |
+| `kv-table` | Key-value / properties | `kv-table((key: "val", k2: "v2"))` |
+| `status-table` | Pass/warn/fail cells | `status-table(header: (...), ..., scell([OK], "good"))` |
 | `compact-table` | Dense numeric data | `compact-table(header: ([A], [B]), [a1], [b1])` |
-| `wide-table` | >10 columns (auto-chunks) | See datasheet example |
+| `wide-table` / `split-table` | >10 columns (auto-chunks) | See below |
 
 **Columns are auto-inferred from header.** You don't need `columns:` unless you want custom widths.
 
@@ -133,27 +121,46 @@ Letter body text.
   [Current], [10], [mA],
 )
 
-// With caption (wraps in figure, auto-numbered)
+// With caption (auto-numbered figure) + trailing label → referenceable
 #styled-table(
   header: ([Name], [Value]),
   [A], [1],
   caption: [My table caption.],
-)
+) <tab:params>
+See @tab:params.
 
-// Key-value table from a dictionary
-#kv-table(data: (
+// Key-value table — pass a dictionary (order preserved) or (key, value) pairs,
+// positionally or as data:
+#kv-table((
   "Part number": "BN-001",
   "Revision": "2.1",
   "Status": "Production",
 ))
 
-// Status table with colored cells
+// Status cells — both call forms work; vocabulary: good/pass, warn, bad/fail
 #status-table(
   header: ([Test], [Result]),
-  [Voltage], scell([Pass], status: "pass"),
-  [Current], scell([Fail], status: "fail"),
+  [Voltage], scell([Pass], "good"),
+  [Current], scell([Fail], "bad"),
   [Temp], scell([Warning], status: "warn"),
 )
+
+// Wide measurement table split into chunks, with status colours:
+#split-table(
+  "Char.",                              // repeated first-column header
+  ("P1", "P2", "P3", "P4"),             // one column per part
+  (
+    ([0.70], [0.71], [0.69], [0.75]),   // one row per characteristic
+    ([1.20], [1.21], [1.19], [1.22]),
+  ),
+  ("Ø ext.", "Pitch"),                  // row names
+  status: (                             // optional: "good" | "warn" | "bad" | none
+    ("good", "good", "warn", "bad"),
+    ("good", "good", "good", "good"),
+  ),
+  cols-per-table: 10,
+  caption: [Measurements.],
+) <tab:meas>
 ```
 
 ---
@@ -161,29 +168,45 @@ Letter body text.
 ## Figures
 
 ```typst
-// Single figure with caption
-#fig(image("plot.png"), caption: [Description.])
+// Single figure with caption + label → referenceable
+#fig(image("plot.png"), caption: [Description.]) <fig:plot>
+See @fig:plot.
 
 // With explicit width
 #fig(image("photo.jpg"), caption: [A photo.], width: 70%)
 
-// Two images side by side
+// Related panels → ONE figure number + a joint caption. Each cell is a
+// `subfig`, auto-lettered (a), (b), … (the counter resets per grid). To
+// reference a single panel, write that cell as a content block with a label —
+// @fig:pair-left then renders "Figure N(a)" (report layout):
+#fig-grid(
+  [#subfig(image("left.png"), caption: [Left thing.]) <fig:pair-left>],
+  subfig(image("right.png"), caption: [Right thing.]),
+  caption: [What the pair shows together.],
+) <fig:pair>
+
+// More than two panels — just add cells (default 2 columns):
+#fig-grid(
+  subfig(image("a.png"), caption: [Stage one.]),
+  subfig(image("b.png"), caption: [Stage two.]),
+  subfig(image("c.png"), caption: [Stage three.]),
+  columns: 3,
+  caption: [Every stage under one number.],
+) <fig:wall>
+
+// Legacy named form (hand-written letters, no subfig cells) still works
+#fig-grid(
+  figures: (image("a.png"), image("b.png")),
+  captions: ("A", "B"),
+  caption: [Grid caption.],
+)
+
+// Two images side by side (unnumbered panels)
 #side-by-side(
   image("a.png"), image("b.png"),
   captions: ("Left caption", "Right caption"),
   caption: [Overall caption.],
 )
-
-// Grid of N figures
-#fig-grid(
-  figures: (image("a.png"), image("b.png"), image("c.png")),
-  captions: ("A", "B", "C"),
-  columns: 3,
-  caption: [Grid caption.],
-)
-
-// Academic subfigures with (a), (b) numbering
-#subfigure(image("a.png"), caption: [Variant A])
 
 // Supported formats: PNG, JPG, SVG, PDF (not TIFF)
 ```
@@ -223,8 +246,11 @@ As shown in @eq:gauss, ...
 // With highlighted lines
 #code-block("line 1\nline 2\nline 3", highlight-lines: (2,))
 
-// With caption (wraps in figure)
-#code-block("SELECT * FROM t", lang: "sql", caption: [Query.])
+// With caption (auto-numbered "Listing") + label → referenceable
+#code-block(```sql
+SELECT * FROM t
+```, caption: [Query.]) <lst:query>
+See @lst:query.
 
 // Inline code
 Use the #icode[config.yaml] file to set thresholds.
@@ -240,6 +266,11 @@ Use the #icode[config.yaml] file to set thresholds.
 #tip[Helpful suggestion.]
 #important[Critical information.]
 #caution[Dangerous operation.]
+#alert[Warning or limitation.]
+
+// Optional title on any of them
+#note(title: [Definition])[A titled note.]
+#alert(title: [Limitation])[A titled alert.]
 
 // Custom styling
 #callout([Custom content.], kind: "note", title: "Custom Title", accent: red)
@@ -311,66 +342,6 @@ Some text here.#margin-note[Side note in the margin.]
 
 ---
 
-## Theorems & Proofs (academic)
-
-```typst
-// Enable section-based numbering (apply once at top of document)
-#show: thm-rules
-
-= Introduction
-
-#definition(title: "Convergence")[
-  A sequence $(a_n)$ converges to $L$ if for every $epsilon > 0$...
-]
-
-#theorem(title: "Squeeze Theorem")[
-  If $a_n <= b_n <= c_n$ and $lim a_n = lim c_n = L$, then $lim b_n = L$.
-]
-
-#proof[
-  Let $epsilon > 0$. Since $a_n -> L$...
-]
-
-#lemma[Every bounded monotone sequence converges.]
-#proposition[If $f$ is continuous on $[a,b]$, then $f$ is bounded.]
-#corollary[A continuous function on a closed interval attains its bounds.]
-#example[Consider $a_n = 1/n$...]
-#remark[The converse does not hold in general.]
-
-// Optional: explicit accent override
-#theorem(accent: red)[Content.]
-```
-
-Available: `theorem`, `definition`, `lemma`, `proposition`, `corollary`, `example` (all numbered), `remark` (unnumbered), `proof` (QED symbol).
-
----
-
-## Algorithm / Pseudocode
-
-```typst
-#algorithm(caption: [Binary Search],
-  ..algo-func("BinarySearch", [$A$, $"target"$], (
-    [Let $"low" arrow.l 0$, $"high" arrow.l |A| - 1$],
-    ..algo-while([$"low" lt.eq "high"$], (
-      [Let $"mid" arrow.l floor(("low" + "high") / 2)$],
-      ..algo-if([$A["mid"] = "target"$], (
-        ..algo-return[$"mid"$],
-      ), else-body: (
-        [$"low" arrow.l "mid" + 1$],
-      )),
-    )),
-    ..algo-return[$-1$ #algo-comment[not found]],
-  )),
-)
-
-// Without line numbers
-#algorithm(line-numbers: false, ..algo-line([Initialize $x = 0$]))
-```
-
-Helpers: `algo-func`, `algo-if` (with `else-body:`), `algo-for`, `algo-while`, `algo-return`, `algo-line`, `algo-comment`.
-
----
-
 ## SI Units & Quantities
 
 ```typst
@@ -379,6 +350,7 @@ Helpers: `algo-func`, `algo-if` (with `else-body:`), `algo-for`, `algo-while`, `
 #qty(9.81, "m s^{-2}")    // → 9.81 m·s⁻²
 #qty(25, "degC")           // → 25 °C
 #qty(100, "MHz")           // → 100 MHz
+#qty(12.5, "um")           // → 12.5 µm ("u" works as micro prefix)
 
 // Unit alone
 #unit("kg m s^{-2}")       // → kg·m·s⁻²
@@ -394,100 +366,9 @@ Prefixes: T, G, M, k, h, da, d, c, m, μ, n, p, f, a.
 
 ---
 
-## Glossary / Acronyms
-
-```typst
-// Define entries (top of document)
-#glossary-entry("cpu", "CPU", "Central Processing Unit", description: [The main processor.])
-#glossary-entry("gpu", "GPU", "Graphics Processing Unit")
-
-// Reference in text — first use auto-expands
-The #gls("cpu") handles general tasks.     // → "Central Processing Unit (CPU)"
-Later, the #gls("cpu") delegates work.     // → "CPU"
-
-// Force long/short form
-#gls("cpu", long: true)   // always expand
-#gls("cpu", long: false)  // always short
-
-// Plural
-#glspl("cpu")              // → "CPUs" (appends "s")
-
-// Print glossary table (typically at end of document)
-#print-glossary()
-#print-glossary(show-description: false)  // 2-column variant
-```
-
----
-
-## Badges & Pills
-
-```typst
-// Filled badge (white text on colored background)
-#badge[Active]
-#badge(color: rgb("#1A7F37"))[Passed]
-#badge(color: rgb("#CF222E"))[Failed]
-
-// Outlined pill (light background, colored border)
-#pill[Typst]
-#pill(color: rgb("#8250DF"))[Beta]
-```
-
----
-
-## Blockquote
-
-```typst
-#blockquote(attribution: [Albert Einstein])[
-  Imagination is more important than knowledge.
-]
-
-// Without attribution
-#blockquote[A simple quote block.]
-```
-
----
-
-## Checklist
-
-```typst
-#checklist(
-  check[Write unit helpers],
-  check[Write badge helpers],
-  check(done: false)[Write documentation],
-  check(done: false)[Publish package],
-)
-
-// Plain content items are treated as unchecked
-#checklist([Item A], [Item B])
-```
-
----
-
-## Progress Bar
-
-```typst
-#progress-bar(75, label: [75%])
-#progress-bar(30, max: 100, accent: rgb("#1A7F37"))
-#progress-bar(100, label: [Done!])
-```
-
----
-
-## Timeline
-
-```typst
-#timeline((
-  timeline-entry([2024-Q1], [Project kickoff], description: [Planning and requirements.]),
-  timeline-entry([2024-Q2], [v0.0.1 release]),
-  timeline-entry([2024-Q3], [v0.0.2 development], description: [6 layouts, B&W design system.]),
-))
-```
-
----
-
 ## Color System
 
-Layout chrome is B&W (default accent is `black`). Semantic elements (callouts, status cells, badges) use the **benou palette**.
+Layout chrome is B&W (default accent is `black`). Semantic elements (callouts, status cells) use the **benou palette**.
 
 ### Benou Palette
 

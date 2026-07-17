@@ -126,12 +126,9 @@ if __name__ == "__main__":
     photo.save(OUT / "sample-photo.jpg", quality=85)
     print("  Created sample-photo.jpg")
 
-    photo.save(OUT / "sample-photo.tiff")
-    print("  Created sample-photo.tiff (Note: Typst cannot render TIFF)")
-
     (OUT / "sample-chart.svg").write_text(make_svg_chart())
     print("  Created sample-chart.svg")
 
     make_pdf_diagram()
 
-    print("\nDone! Typst supports: PNG, JPG, SVG, PDF. NOT: TIFF.")
+    print("\nDone! Typst supports: PNG, JPG, SVG, PDF.")

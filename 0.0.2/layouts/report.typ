@@ -5,6 +5,7 @@
 #import "../utils/watermark.typ": draft-watermark
 #import "../utils/versioning.typ": git-stamp, git-info, has-git
 #import "../utils/docid.typ": format-doc-id
+#import "../components/figures.typ": subfig-cell
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
 
@@ -36,13 +37,11 @@
   logo: default-logo,
   sub-logo: none,
 
-  // Person in charge
-  person-in-charge: none,
-
   // New in 0.0.2
   accent: black,
   company: "Benou",
   equation-numbering: "(1)",
+  heading-numbering: none,           // e.g. "1.1" for numbered sections
   lang: "en",
 
   // Front matter
@@ -116,9 +115,10 @@
     }
   )
 
-  set text(font: font-sans, size: 11pt)
+  set text(font: font-sans, size: 11pt, lang: lang)
   set par(justify: true)
   set math.equation(numbering: equation-numbering)
+  set heading(numbering: heading-numbering)
 
   show heading.where(level: 1): it => {
     pagebreak(weak: true)
@@ -129,6 +129,22 @@
   show heading.where(level: 2): it => {
     set text(size: 14pt, weight: "bold")
     block(above: 1.2em, below: 0.8em, it)
+  }
+
+  // fig-grid cells: "(a) caption" under the panel instead of a full figure line
+  show figure.where(kind: "subfigure"): it => subfig-cell(it)
+
+  // Subfigure references: a labelled grid cell — [#subfig(..) <fig:x-a>] —
+  // referenced with @fig:x-a renders "Figure N(a)" (parent number + letter).
+  show ref: it => {
+    let el = it.element
+    if el != none and el.func() == figure and el.kind == "subfigure" {
+      let parent = numbering("1", ..counter(figure.where(kind: image)).at(el.location()))
+      let sub = numbering(el.numbering, ..counter(figure.where(kind: "subfigure")).at(el.location()))
+      link(el.location())[Figure #parent#sub]
+    } else {
+      it
+    }
   }
 
   // Title page

@@ -39,14 +39,15 @@
     let page-num = counter(page).get().first()
     let total = counter(page).final().first()
     if page-num > 1 {
+      set text(size: 8pt, fill: luma(120))
       line(length: 100%, stroke: 0.5pt + pal.base)
-      v(0.2em)
+      v(0.3em, weak: true)
       grid(
         columns: (1fr, auto, 1fr),
         align: (left, center, right),
-        text(size: 8pt, fill: luma(120), { if the-doc-id != none { the-doc-id; [ | ] }; date.display("[month repr:long] [year]") }),
+        { if the-doc-id != none { the-doc-id; [ | ] }; date.display("[month repr:long] [year]") },
         if show-git-stamp { git-stamp(size: 7pt, color: luma(140)) },
-        text(size: 8pt, fill: luma(120))[#page-num / #total],
+        [#page-num / #total],
       )
     }
   }
@@ -57,6 +58,7 @@
     margin: (left: 1.5cm, right: 1.5cm, top: 1.8cm, bottom: 1.2cm),
     header: none,
     footer: content-footer,
+    footer-descent: 0pt,
   )
 
   set text(font: font-sans, size: 18pt, lang: lang)
@@ -139,15 +141,9 @@
   set page(
     fill: white,
     margin: (left: 1.5cm, right: 1.5cm, top: 1.8cm, bottom: 1.2cm),
-    header: context {
-      let page-num = counter(page).get().first()
-      if page-num > 1 {
-        // Accent bar at top
-        place(top + left, dx: -1.5cm, dy: -1.8cm,
-          block(width: page-width, height: 4mm, fill: pal.base))
-      }
-    },
+    header: none,
     footer: content-footer,
+    footer-descent: 0pt,
   )
 
   _benou-notes.update(notes)

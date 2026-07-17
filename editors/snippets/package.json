@@ -1,0 +1,13 @@
+{
+  "name": "benou-typst-snippets",
+  "version": "1.0.0",
+  "description": "Template-vocabulary snippets for benou documents (VSCode snippet format — loadable by LuaSnip, blink.cmp/vim.snippet, and VS Code).",
+  "contributes": {
+    "snippets": [
+      {
+        "language": "typst",
+        "path": "./typst.json"
+      }
+    ]
+  }
+}

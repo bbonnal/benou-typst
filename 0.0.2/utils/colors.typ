@@ -26,14 +26,14 @@
 
 // Color cycle for plots, charts, and data series
 #let plot-colors = (
-  rgb("#0658CF"),  // blue
-  rgb("#CE2A07"),  // red
-  rgb("#28B464"),  // green
-  rgb("#B446A7"),  // purple
-  rgb("#d99530"),  // amber
-  rgb("#32c5d2"),  // cyan
-  rgb("#f88aaf"),  // pink
-  rgb("#E7E65A"),  // yellow
+  palette.blue,
+  palette.red,
+  palette.green,
+  palette.purple,
+  palette-soft.amber,
+  palette-soft.cyan,
+  palette-soft.pink,
+  palette.yellow,
 )
 
 // Accent palette derivation (for components)
@@ -48,15 +48,15 @@
 
 // Status colors (from benou palette)
 #let status-colors = (
-  success: rgb("#28B464"),
-  warning: rgb("#d99530"),
-  error:   rgb("#CE2A07"),
+  success: palette.green,
+  warning: palette-soft.amber,
+  error:   palette.red,
 )
 
 #let status-color(status) = {
-  if status == 1 or status == "pass" or status == "success" { status-colors.success }
+  if status == 1 or status == "pass" or status == "success" or status == "good" { status-colors.success }
   else if status == 2 or status == "warn" or status == "warning" { status-colors.warning }
-  else if status == 3 or status == "fail" or status == "error" { status-colors.error }
+  else if status == 3 or status == "fail" or status == "error" or status == "bad" { status-colors.error }
   else { none }
 }
 

@@ -4,4 +4,4 @@ version = "0.0.2"
 entrypoint = "lib.typ"
 authors = ["Benou"]
 license = "MIT"
-description = "Comprehensive Typst document library — reports, papers, datasheets, letters, CVs, books, and presentations"
+description = "Simple Typst document library — reports, slides, letters, CVs, and invoices"
