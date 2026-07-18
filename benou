@@ -21,11 +21,20 @@ usage() {
   cat <<'EOF'
 benou — the benou document toolchain.
 
-  benou new <layout> [name]     scaffold a document (report|slides|letter|cv|invoice)
-  benou compile [flags] <file>  typst compile with git provenance injected
-  benou watch   [flags] <file>  typst watch with git provenance injected
-  benou release [flags] <file>  strict build: clean tree + tag required, hermetic fonts
+  benou new <layout> [name]     scaffold a document directory (report|slides|letter|cv|invoice)
+  benou compile [flags] [file]  typst compile with git provenance injected
+  benou watch   [flags] [file]  typst watch with git provenance injected
+  benou release [flags] [file]  strict build: clean tree + tag required, hermetic fonts
+  benou manual [--path]         print the usage manual (or its path)
   benou cheatsheet [--path]     print the authoring reference (or its path)
+
+Layout: every document is a directory, <layout>-<name>/ (e.g.
+report-thermal-analysis/): the .typ source at the top, assets/ for inputs
+(figures/ for anything embedded, data/ for anything parsed, bib/refs.yml +
+bib/papers/<citekey>.pdf for anything cited), out/ (gitignored) for builds.
+Inside one, compile/watch/release need no file argument and write to out/;
+release names the artifact out/<name>-<tag>.pdf. `new` initializes a git
+repo when scaffolding outside one, so provenance works from the first build.
 
 Provenance (compile/watch/release): git state of the *document's* repo is
 injected as --input flags (git-hash/short/branch/dirty/date/tag). git-date is
@@ -38,6 +47,7 @@ additionally ignores system fonts so output is machine-independent
 (--system-fonts to opt out). Release flags: --allow-untagged, --system-fonts.
 
 Outside a git repo everything defaults away and documents build unstamped.
+Loose .typ files (no document directory) build exactly as before.
 EOF
 }
 
@@ -52,30 +62,74 @@ cmd_new() {
     *) die "unknown layout '$layout' (expected one of: $layouts)" ;;
   esac
 
-  local version author template target
+  local version author template
   version=$(latest_version)
   template="$ROOT/templates/$layout.typ"
   [ -f "$template" ] || die "template missing: $template"
 
-  name="${name:-$layout}"
+  # One directory per document: <layout>-<name>/ holds <name>.typ, assets/
+  # for inputs, out/ (gitignored) for builds. Unnamed docs collapse to
+  # <layout>/ + <layout>.typ; an already-prefixed name is not doubled.
   name="${name%.typ}"
-  target="$name.typ"
-  [ ! -e "$target" ] || die "$target already exists, not overwriting"
+  name="${name// /-}"
+  name="${name#"$layout"-}"
+  local dir="$layout${name:+-$name}"
+  name="${name:-$layout}"
+  local target="$dir/$name.typ"
+  [ ! -e "$dir" ] || die "$dir/ already exists, not overwriting"
 
   author=$(git config user.name 2>/dev/null || true)
   author="${author:-${USER:-Author}}"
 
+  mkdir -p "$dir/out"
+  printf 'out/\n' > "$dir/.gitignore"
+  case "$layout" in
+    report|slides)
+      # Assets split by role, not format: figures/ = anything embedded,
+      # data/ = anything parsed, bib/ = anything cited (paper PDFs filed
+      # by citekey so the bibliography indexes the library).
+      mkdir -p "$dir/assets/figures" "$dir/assets/data" "$dir/assets/bib/papers"
+      : > "$dir/assets/figures/.gitkeep"
+      : > "$dir/assets/data/.gitkeep"
+      : > "$dir/assets/bib/papers/.gitkeep"
+      cat > "$dir/assets/bib/refs.yml" <<'YML'
+# Bibliography — Hayagriva format (https://github.com/typst/hayagriva).
+# Cite in the document with @knuth1984; file the paper itself as
+# papers/knuth1984.pdf so every entry's PDF sits next to its key.
+#
+# knuth1984:
+#   type: article
+#   title: Literate Programming
+#   author: Knuth, Donald E.
+#   date: 1984
+#   parent:
+#     type: periodical
+#     title: The Computer Journal
+YML
+      ;;
+    *)
+      # Letters, CVs and invoices rarely cite or plot — keep the tree lean.
+      mkdir -p "$dir/assets"
+      : > "$dir/assets/.gitkeep"
+      ;;
+  esac
+
   sed -e "s/{{VERSION}}/$version/g" -e "s/{{AUTHOR}}/$author/g" \
     "$template" > "$target"
-  echo "benou: created $target ($layout, @local/benou:$version)"
+  echo "benou: created $dir/ ($layout, @local/benou:$version)"
 
-  # Drop the agent/onboarding pointer next to the document, once per directory.
-  if [ ! -e CLAUDE.md ]; then
-    sed -e "s/{{VERSION}}/$version/g" "$ROOT/templates/CLAUDE.md" > CLAUDE.md
-    echo "benou: created CLAUDE.md (points tools and agents at the cheatsheet)"
+  # Provenance is git-based — give the document a repo from birth.
+  if ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+    git -C "$dir" init -q
+    if git -C "$dir" add -A >/dev/null 2>&1 \
+       && git -C "$dir" commit -qm "Scaffold $dir (benou new $layout)" >/dev/null 2>&1; then
+      echo "benou: initialized a git repo in $dir/ (provenance needs one)"
+    else
+      echo "benou: initialized a git repo in $dir/ — initial commit failed; set git user.name/user.email, then commit"
+    fi
   fi
 
-  echo "benou: next → edit $target, then: benou watch $target"
+  echo "benou: next → cd $dir && benou watch"
 }
 
 # --------------------------------------------------------- git context -----
@@ -134,19 +188,43 @@ find_input() {
   done
 }
 
-# The output PDF this build will write (explicit OUTPUT arg, else input.pdf),
-# relative to the input's repo root — used to exclude it from the dirty check.
-find_output_rel() {
+# No file argument: inside a document directory the single top-level .typ
+# is the obvious input. Zero or several → the user has to say which.
+discover_input() {
+  local matches=() f
+  for f in *.typ; do [ -f "$f" ] && matches+=("$f"); done
+  [ "${#matches[@]}" -gt 0 ] || die "no .typ file here — pass one, or cd into a document directory"
+  [ "${#matches[@]}" -eq 1 ] || die "several .typ files here (${matches[*]}) — pass one explicitly"
+  echo "${matches[0]}"
+}
+
+# A document directory routes builds to out/. The dir may be missing on a
+# fresh clone (gitignored + empty), so its .gitignore entry counts too.
+wants_out_dir() {
+  [ -d "$1/out" ] && return 0
+  [ -f "$1/.gitignore" ] && grep -qx 'out/' "$1/.gitignore"
+}
+
+# Output the user asked for: an export-target arg anywhere after the input
+# (flags may interleave, as typst allows). Matches png/svg/html too — those
+# modes must never get a default out/…pdf appended next to them.
+explicit_output() {
   local input="$1"; shift
-  local prev="" a out=""
+  local seen=0 a out=""
   for a in "$@"; do
+    if [ "$a" = "$input" ]; then seen=1; continue; fi
+    [ "$seen" -eq 1 ] || continue
     case "$a" in
-      *.pdf) [ "$prev" = "$input" ] && out="$a" ;;
+      *.pdf|*.png|*.svg|*.html) out="$a" ;;
     esac
-    prev="$a"
   done
-  [ -n "$out" ] || out="${input%.typ}.pdf"
-  local top
+  [ -n "$out" ] && echo "$out"
+}
+
+# Path of the build's output relative to the input's repo root — used to
+# exclude it from the dirty check.
+rel_to_repo() {
+  local input="$1" out="$2" top
   top=$(git -C "$(dirname "$(readlink -f "$input")")" rev-parse --show-toplevel 2>/dev/null || true)
   if [ -n "$top" ]; then
     realpath -m --relative-to="$top" "$out" 2>/dev/null || basename "$out"
@@ -159,11 +237,34 @@ find_output_rel() {
 
 run_typst() {
   local subcmd="$1"; shift
-  local input out_rel
-  input=$(find_input "$@" || true)
-  out_rel=""
-  [ -n "$input" ] && out_rel=$(find_output_rel "$input" "$@")
-  git_context "${input:-}" "$out_rel"
+  local args=("$@") a input output="" out_rel=""
+
+  for a in "${args[@]}"; do
+    case "$a" in -h|--help) exec typst "$subcmd" "${args[@]}" ;; esac
+  done
+
+  input=$(find_input "${args[@]}" || true)
+  if [ -z "$input" ]; then
+    input=$(discover_input)
+    args+=("$input")
+  fi
+
+  # Default the output into out/ for document directories; loose .typ
+  # files keep typst's own default (PDF next to the source).
+  output=$(explicit_output "$input" "${args[@]}" || true)
+  if [ -z "$output" ]; then
+    local dir; dir=$(dirname "$input")
+    if wants_out_dir "$dir"; then
+      mkdir -p "$dir/out"
+      output="$dir/out/$(basename "${input%.typ}").pdf"
+      args+=("$output")
+    else
+      output="${input%.typ}.pdf"
+    fi
+  fi
+
+  out_rel=$(rel_to_repo "$input" "$output")
+  git_context "$input" "$out_rel"
 
   local inputs=()
   [ -n "$GIT_HASH" ]   && inputs+=(--input "git-hash=$GIT_HASH")
@@ -192,7 +293,7 @@ run_typst() {
          "— run 'benou compile' for the final artifact" >&2
   fi
 
-  exec typst "$subcmd" "${inputs[@]}" "${fonts[@]}" "$@"
+  exec typst "$subcmd" "${inputs[@]}" "${fonts[@]}" "${args[@]}"
 }
 
 # ------------------------------------------------------------- release -----
@@ -209,10 +310,14 @@ cmd_release() {
     esac
   done
 
-  local input out_rel
+  local input output out_rel
   input=$(find_input "${args[@]}" || true)
-  [ -n "$input" ] || die "release: no input .typ file among the arguments"
-  out_rel=$(find_output_rel "$input" "${args[@]}")
+  if [ -z "$input" ]; then
+    input=$(discover_input)
+    args+=("$input")
+  fi
+  output=$(explicit_output "$input" "${args[@]}" || true)
+  out_rel=$(rel_to_repo "$input" "${output:-${input%.typ}.pdf}")
   git_context "$input" "$out_rel"
 
   [ -n "$GIT_HASH" ] || die "release: $input is not inside a git repository — a release build must be traceable to a commit"
@@ -225,11 +330,31 @@ cmd_release() {
     die "release: HEAD ($GIT_SHORT) carries no tag — tag it (git tag <name>) or pass --allow-untagged"
   fi
 
+  # Document directories get a self-identifying artifact: out/<name>-<tag>.pdf.
+  local dir; dir=$(dirname "$input")
+  if [ -z "$output" ] && wants_out_dir "$dir"; then
+    mkdir -p "$dir/out"
+    args+=("$dir/out/$(basename "${input%.typ}")${GIT_TAG:+-$GIT_TAG}.pdf")
+  fi
+
   echo "benou: release build from ${GIT_TAG:-$GIT_SHORT} (clean tree)" >&2
   BENOU_HERMETIC=$hermetic run_typst compile "${args[@]}"
 }
 
-# ---------------------------------------------------------- cheatsheet -----
+# ------------------------------------------------- manual / cheatsheet -----
+
+# MANUAL.md is the human-written usage manual (package root). The toolchain
+# only prints it — its content is authored by hand, never generated.
+cmd_manual() {
+  local manual="$ROOT/MANUAL.md"
+  [ -f "$manual" ] || die "manual not found: $manual"
+  if [ "${1:-}" = "--path" ]; then echo "$manual"; return; fi
+  if [ -s "$manual" ]; then
+    cat "$manual"
+  else
+    echo "benou: MANUAL.md is still empty — write it: $manual" >&2
+  fi
+}
 
 cmd_cheatsheet() {
   local sheet
@@ -246,6 +371,7 @@ case "${1:-}" in
   compile)        shift; run_typst compile "$@" ;;
   watch)          shift; run_typst watch "$@" ;;
   release)        shift; cmd_release "$@" ;;
+  manual)         shift; cmd_manual "$@" ;;
   cheatsheet)     shift; cmd_cheatsheet "$@" ;;
   "")             usage; exit 1 ;;
   *)              run_typst compile "$@" ;;   # `benou file.typ` just works

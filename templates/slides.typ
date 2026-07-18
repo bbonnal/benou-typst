@@ -25,3 +25,7 @@
   [Left column],
   [Right column],
 )
+
+// Inputs live in assets/: figures/ for anything embedded, data/ for
+// anything parsed, bib/refs.yml (+ bib/papers/<citekey>.pdf) for citations.
+// #bibliography("assets/bib/refs.yml")

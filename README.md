@@ -284,8 +284,9 @@ See the [cheatsheet](0.0.2/CHEATSHEET.md) for copy-paste syntax of every compone
   examples/
     example-{layout}.typ        One example per layout
     example-helpers.typ         Component tour
-benou                           CLI: new / compile / watch / release / cheatsheet
-templates/                      Scaffolds used by `benou new` (+ CLAUDE.md stub)
+benou                           CLI: new / compile / watch / release / manual / cheatsheet
+MANUAL.md                       Usage manual, written by hand (`benou manual`)
+templates/                      Scaffolds used by `benou new`
 fonts/                          Vendored Source Sans 3 + JetBrainsMono NF (OFL)
 tests/smoke.sh                  End-to-end CLI + provenance test suite
 preview-all.sh                  Compile all examples into one HTML preview
@@ -296,17 +297,45 @@ editors/
 
 ## The `benou` CLI
 
-Most documents live inside a project repository as its documentation. The
-`benou` script (repo root) wraps `typst` so every PDF is traceable to a
+The `benou` script (repo root) wraps `typst` so every PDF is traceable to a
 commit:
 
 ```sh
-benou new <layout> [name]     # scaffold a document + CLAUDE.md pointer
-benou compile my-doc.typ      # one-shot build with git provenance
-benou watch my-doc.typ        # rebuild on save (git info frozen at start)
-benou release my-doc.typ      # strict build: clean tree + tag required
+benou new <layout> [name]     # scaffold a document directory (see below)
+benou compile                 # one-shot build with git provenance → out/
+benou watch                   # rebuild on save (git info frozen at start)
+benou release                 # strict build: clean tree + tag required
+benou manual                  # print the usage manual (--path for the file)
 benou cheatsheet              # print the authoring reference (--path for the file)
 ```
+
+`MANUAL.md` (repo root) is the usage manual — written by hand, for humans
+first; the toolchain only prints it, never generates it.
+
+`benou new report thermal-analysis` scaffolds one directory per document,
+prefixed by its layout so a folder of documents sorts by type:
+
+```
+report-thermal-analysis/
+  thermal-analysis.typ        The source
+  .gitignore                  out/
+  assets/                     Inputs, split by role — not by file format:
+    figures/                    anything embedded (svg, pdf, png, jpg)
+    data/                       anything parsed (csv, json, toml)
+    bib/refs.yml                anything cited (Hayagriva), papers filed
+    bib/papers/<citekey>.pdf    next to their citekey
+  out/                        Every build product (gitignored)
+```
+
+Letters, CVs and invoices get a lean tree (just `assets/` + `out/`). When
+scaffolding outside a git repository, `new` runs `git init` and makes the
+initial commit — provenance is git-based, so every document is traceable
+from its first build. Inside a document directory, `compile`/`watch`/
+`release` need no file argument: they find the single `.typ`, write to
+`out/`, and `release` names the artifact `out/<name>-<tag>.pdf` so a
+deliverable stays self-identifying after it leaves the directory. Loose
+`.typ` files outside a document directory build exactly as before (PDF next
+to the source).
 
 What `compile` injects (as `--input` flags the layouts read):
 
