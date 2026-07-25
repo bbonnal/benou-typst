@@ -18,7 +18,6 @@
   logo: default-logo,
   accent: black,
   notes: false,
-  company: "Benou",
   lang: "en",
   show-git: auto,
   code: "BENOU",

@@ -28,7 +28,8 @@
   not-for-publication: false,
   deprecated: none,
   superseded: none,
-  no-disclaimer: false,
+  disclaimer: false,                 // true → built-in notice; or pass your own content
+  no-disclaimer: none,               // legacy: disclaimers are opt-in now, this only forces off
   no-title-date: false,
   short: false,
 
@@ -38,7 +39,6 @@
 
   // New in 0.0.2
   accent: black,
-  company: "Benou",
   equation-numbering: "(1)",
   heading-numbering: none,           // e.g. "1.1" for numbered sections
   lang: "en",
@@ -65,6 +65,10 @@
   // provenance still shows a visible placeholder instead of silently nothing.
   // `show-git: false` opts out entirely.
   let show-git-stamp = if show-git == auto { true } else { show-git }
+  // The disclaimer is opt-in: `disclaimer: true` prints the built-in notice,
+  // any content value replaces its wording. `no-disclaimer: true` predates the
+  // flip and is honoured as a force-off so older documents still compile.
+  let show-disclaimer = if no-disclaimer == true { false } else { disclaimer not in (false, none) }
   let the-doc-id = format-doc-id(code: code, uid: uid, year: year, date: date, doc-type: doc-type, revision: revision)
 
   set document(
@@ -106,17 +110,10 @@
         grid(
           columns: (1fr, auto, 1fr),
           align: (left, center, right),
-          {
-            if no-disclaimer {
-              date.display("[day]/[month]/[year]")
-            } else {
-              [© #date.year() #company]
-            }
-            if show-git-stamp {
-              linebreak()
-              git-stamp()
-            }
-          },
+          // Build stamp only. No copyright line and no author: these documents
+          // ship with their source, which is where authorship and licensing
+          // already live — the footer just says which build you are reading.
+          if show-git-stamp { git-stamp() },
           if not-for-publication {
             text(weight: "bold")[Not For Publication]
           },
@@ -344,7 +341,7 @@
     bibliography(bibliography-file, style: bibliography-style)
   }
 
-  if not no-disclaimer and not short {
+  if show-disclaimer and not short {
     pagebreak()
     v(1fr)
 
@@ -358,21 +355,20 @@
         #set text(size: 9pt)
         #set par(justify: true)
 
-        This document is the property of the author.
+        #if disclaimer == true [
+          The views, opinions and recommendations in this document are those of
+          its authors and do not necessarily reflect the position of any
+          organisation or project they are associated with.
 
-        The author takes great care when presenting information in its documents but cannot guarantee that published content is accurate, up-to-date, reliable, or complete.
+          It describes the authors' understanding at the time of the build
+          referenced in the footer. Content may be incomplete or superseded, and
+          may change without notice.
 
-        The author reserves the right to modify or erase content in this document without prior notice and at any time.
-
-        No license, express or implied, to any intellectual property right is granted by this document.
-
-        The information contained in these documents is confidential, privileged and only for the information of the intended recipient and may not be used, published or redistributed without the prior written consent of the author.
-
-        The author cannot be held liable for the use of and reliance of the opinions, estimates, forecasts and findings in these documents.
-
-        #v(1em)
-
-        © #date.year() #company -- Some rights reserved
+          Nothing here is professional advice, and no one is obliged to act on
+          the opinions, estimates or findings it contains.
+        ] else {
+          disclaimer
+        }
       ]
     )
   }

@@ -62,7 +62,6 @@
 
   // Visual
   logo: default-logo,
-  company: "Benou",
   lang: "en",
   show-git: auto,
 

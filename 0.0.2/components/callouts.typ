@@ -1,31 +1,69 @@
 // Callout / admonition boxes — grayscale by design.
 //
 // Severity is encoded structurally, not chromatically, so the boxes survive a
-// B&W laser printer and stay cheap to print:
-//   soft   — light shading + grey side rule                  (note, tip)
-//   strong — deeper shading + hairline outline + black rule  (warning, important)
-//   severe — shading + outline + inverted title band         (caution, alert)
+// B&W laser printer and stay cheap to print. Five kinds, each with its own
+// silhouette — recognisable in a thumbnail, not just by reading the word.
+// Three axes escalate independently:
+//
+//   kind       enclosure         ground     icon
+//   note       left rule         unfilled   ○  hollow circle
+//   tip        dashed box        unfilled   ✓  check
+//   important  none              filled     ●  solid circle
+//   warning    box + black rule  unfilled   △  hollow triangle
+//   caution    box + title band  filled     ▲  solid triangle
+//
+// Circles inform, triangles hazard; hollow is quiet, solid is loud. Every icon
+// is present in Source Sans 3, so it inherits the label's weight instead of
+// silently falling back to a mono font (ℹ and ⚠ are not in the sans and used
+// to arrive from JetBrains Mono / DejaVu at the wrong weight).
+//
 // Pass `accent: <color>` to opt a single box back into color.
 
+#let _dashed(paint) = stroke(paint: paint, thickness: 0.5pt, dash: "dashed")
+
+// Rebuild a stroke in a new paint, preserving thickness and dash pattern.
+#let _tint(s, paint) = if s == none { none } else {
+  stroke(paint: paint, thickness: s.thickness, dash: s.dash)
+}
+
 #let _tiers = (
-  soft: (
-    fill: luma(246), label: luma(70), bar: 2pt + luma(140), outline: none, band: false,
+  aside: (
+    fill: none, bar: 2pt + luma(160), outline: none, band: false, label: luma(70),
   ),
-  strong: (
-    fill: luma(238), label: black, bar: 3pt + black, outline: 0.5pt + luma(130), band: false,
+  hint: (
+    fill: none, bar: none, outline: _dashed(luma(155)), band: false, label: luma(70),
   ),
-  severe: (
-    fill: luma(238), label: white, bar: none, outline: 0.75pt + black, band: true,
+  mark: (
+    fill: luma(242), bar: none, outline: none, band: false, label: black,
+  ),
+  frame: (
+    fill: none, bar: 2.5pt + black, outline: 0.5pt + luma(90), band: false, label: black,
+  ),
+  stop: (
+    fill: luma(240), bar: none, outline: 0.75pt + black, band: true, label: white,
   ),
 )
 
+// Back-compat: the pre-0.0.2 three-tier names map onto the nearest new tier,
+// by reference so the two sets cannot drift apart.
+#let _tiers = _tiers + (
+  soft: _tiers.aside,
+  strong: _tiers.frame,
+  severe: _tiers.stop,
+)
+
+// `size` scales the icon against the label. Source Sans draws the geometric
+// shapes small on the em — the triangles in particular need pushing to hold
+// their own beside bold caps.
 #let _callout-defaults = (
-  note:      (tier: "soft",   icon: [ℹ]),
-  tip:       (tier: "soft",   icon: [✓]),
-  warning:   (tier: "strong", icon: [⚠]),
-  important: (tier: "strong", icon: [!]),
-  caution:   (tier: "severe", icon: [✕]),
-  alert:     (tier: "severe", icon: [⚠]),
+  note:      (tier: "aside", icon: [○], size: 1.0),
+  tip:       (tier: "hint",  icon: [✓], size: 1.0),
+  important: (tier: "mark",  icon: [●], size: 1.0),
+  warning:   (tier: "frame", icon: [△], size: 1.75),
+  caution:   (tier: "stop",  icon: [▲], size: 1.75),
+  // `alert` is retained as an alias of `caution`; it never said anything
+  // `warning` and `caution` did not already say.
+  alert:     (tier: "stop",  icon: [▲], size: 1.75),
 )
 
 #let callout(
@@ -45,19 +83,25 @@
   // Grayscale by default; an explicit accent tints the same structure.
   let coloured = accent != auto
   let fill = if coloured { accent.lighten(95%) } else { t.fill }
-  let bar = if coloured and t.bar != none { t.bar.thickness + accent } else { t.bar }
-  let outline = if coloured and t.outline != none { t.outline.thickness + accent.lighten(45%) } else { t.outline }
+  let bar = if coloured { _tint(t.bar, accent) } else { t.bar }
+  let outline = if coloured { _tint(t.outline, accent.lighten(45%)) } else { t.outline }
   let band-fill = if coloured { accent } else { black }
   let label-ink = if coloured and not t.band { accent } else { t.label }
 
   let the-icon = if icon == auto { defaults.icon } else { icon }
   let the-title = if title == auto { upper(kind) } else { title }
   let label-body = if the-icon != none and the-title != none {
-    [#the-icon~ #the-title]
+    [#text(size: defaults.size * 1em, the-icon)~ #the-title]
   } else if the-icon != none { the-icon } else { the-title }
   let label = if label-body != none {
     text(weight: "bold", size: 0.85em, tracking: 0.09em, fill: label-ink, label-body)
   }
+
+  // Only the sides a tier actually asks for; a tier may want neither.
+  let sides = (:)
+  if outline != none { sides.insert("rest", outline) }
+  if bar != none { sides.insert("left", bar) }
+  let box-stroke = if sides.len() == 0 { none } else { sides }
 
   if t.band and label != none {
     // Inverted band: the loudest device available without colour. Built from
@@ -83,7 +127,7 @@
     block(
       width: width,
       fill: fill,
-      stroke: if t.band { outline } else if outline == none { (left: bar) } else { (rest: outline, left: bar) },
+      stroke: box-stroke,
       radius: radius,
       inset: inset,
       {
@@ -102,4 +146,5 @@
 #let tip(body, title: auto) = callout(body, kind: "tip", title: title)
 #let important(body, title: auto) = callout(body, kind: "important", title: title)
 #let caution(body, title: auto) = callout(body, kind: "caution", title: title)
+// Deprecated alias of `caution`, kept so existing documents keep compiling.
 #let alert(body, title: auto) = callout(body, kind: "alert", title: title)
