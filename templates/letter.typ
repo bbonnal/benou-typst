@@ -2,6 +2,8 @@
 #import "@local/benou:{{VERSION}}": letter
 
 #show: letter.with(
+  uid: "{{UID}}",      // unique ID, generated once by `benou new` (never edit)
+  code: "{{CODE}}",    // ID prefix (default BENOU; set with `benou new -c CODE`)
   sender-name: "{{AUTHOR}}",
   sender-address: [Street 1 \ 1000 City],
   sender-email: none,

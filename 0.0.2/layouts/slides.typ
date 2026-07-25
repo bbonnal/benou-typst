@@ -21,16 +21,15 @@
   company: "Benou",
   lang: "en",
   show-git: auto,
-  doc-id: none,
   code: "BENOU",
-  sequence: none,
+  uid: none,
   year: none,
   revision: none,
   body,
 ) = {
   let date = resolve-date(date)
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
-  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: "Presentation", revision: revision)
+  let the-doc-id = format-doc-id(code: code, uid: uid, year: year, date: date, doc-type: "Presentation", revision: revision)
   let pal = accent-palette(accent)
 
   set document(

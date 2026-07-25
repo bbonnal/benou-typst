@@ -3,7 +3,8 @@
 
 #show: invoice.with(
   kind: "invoice",     // "invoice" or "quote"
-  sequence: 1,
+  uid: "{{UID}}",      // unique ID, generated once by `benou new` (never edit)
+  code: "{{CODE}}",    // ID prefix (default BENOU; set with `benou new -c CODE`)
   // date: auto — prints this file's last-commit date when built with benou
   due-date: none,
   sender-name: "{{AUTHOR}}",

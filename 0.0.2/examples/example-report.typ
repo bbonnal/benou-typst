@@ -5,7 +5,7 @@
   doc-type: "Technical Report",
   author: "Benjamin Bonnal",
   code: "BENOU",
-  sequence: 1,
+  uid: "K7X2QF",       // unique per document; `benou new` generates this
   revision: 2,
   draft: true,
   toc: true,

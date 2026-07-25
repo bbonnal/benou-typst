@@ -41,7 +41,9 @@
 
 #let git-stamp(size: 7pt, color: luma(120)) = {
   if not has-git {
-    text(size: size, fill: color)[DRAFT — untracked]
+    // No commit behind this build (built outside `benou`, or outside a repo).
+    // A visible placeholder where the hash belongs beats printing nothing.
+    text(font: font-mono, size: size, fill: color)[untracked build]
   } else {
     let prefix = if git-info.tag != none { git-info.tag } else if git-info.branch != none { git-info.branch } else { none }
     let hash = git-info.short

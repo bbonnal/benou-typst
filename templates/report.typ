@@ -5,8 +5,8 @@
   title: "Document Title",
   doc-type: "Technical Report",
   author: "{{AUTHOR}}",
-  code: "BENOU",
-  sequence: 1,
+  code: "{{CODE}}",     // ID prefix (default BENOU; set with `benou new -c CODE`)
+  uid: "{{UID}}",       // unique ID, generated once by `benou new` (never edit)
   // date: auto — prints this file's last-commit date when built with benou
   draft: true,
   toc: true,

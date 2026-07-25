@@ -67,9 +67,8 @@
   show-git: auto,
 
   // Document ID
-  doc-id: none,
   code: "BENOU",
-  sequence: none,
+  uid: none,
   year: none,
   revision: none,
 
@@ -78,7 +77,7 @@
   let date = resolve-date(date)
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
   let is-quote = kind == "quote"
-  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: if is-quote { "Quote" } else { "Invoice" }, revision: revision)
+  let the-doc-id = format-doc-id(code: code, uid: uid, year: year, date: date, doc-type: if is-quote { "Quote" } else { "Invoice" }, revision: revision)
   let doc-title = if is-quote {
     if lang == "de" { "Offerte" }
     else if lang == "fr" { "Devis" }

@@ -175,6 +175,45 @@ PDF is a pure function of a git tag.**
   the versions live side by side in the package directory.
 - Tried to "fix" the date by rebuilding. Commit instead (see §4).
 
+## 8. Finding a document again, later
+
+The folder and the source file are named for the full ID —
+`BENOU-26-X76CNE-TR-thermal-test` — and the same ID is printed on the PDF
+(title page, and in `pdfinfo file.pdf | grep Keywords`). So the ID is the
+thread from any stray PDF back to its source. The six-character middle part —
+the *uid*, `X76CNE` — is the one piece that never changes (code, type and year
+can drift; the uid can't), so it is the surest thing to search for.
+
+`find` is always present, but two better tools are worth installing
+(`pacman -S fd plocate`, then `sudo updatedb` once so plocate has an index):
+`fd` is a fast, sane-default `find`, and `plocate` searches the whole disk from
+a prebuilt index, instantly. (`fd` skips git-ignored paths, so it finds sources
+but not the built PDFs under `out/`; add `-I` if you want those too. `find` and
+`plocate` show everything.)
+
+```sh
+# by uid — the surest: unique, and it never changes
+plocate X76CNE                            # whole machine, instant
+fd X76CNE ~                               # live search under $HOME
+find ~ -iname '*X76CNE*'                  # baseline, always installed
+
+# by title
+fd -i thermal ~
+
+# by type — TR report · SL slides · LT letter · CV · IN invoice
+fd -- -TR ~                               # every report (-- : the dash isn't a flag)
+
+# by year, straight from the ID
+fd BENOU-26- ~                            # everything created in 2026
+
+# by when it was last edited (filesystem time, not the ID)
+fd --changed-after 2026-01-01 -e typ ~
+find ~ -name '*.typ' -newermt 2026-01-01  # baseline
+
+# only have the PDF? read its ID off, then search for that
+pdfinfo report.pdf | grep Keywords        # → BENOU-26-X76CNE-TR, git:…
+```
+
 ## Command reference
 
 | Command | What it does |

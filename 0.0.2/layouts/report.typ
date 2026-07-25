@@ -17,9 +17,8 @@
   date: auto,                        // auto → git commit date (via benou) or today
 
   // Document ID components
-  doc-id: none,
   code: "BENOU",
-  sequence: none,
+  uid: none,                         // short random slug, baked by `benou new`
   year: none,
   revision: none,
 
@@ -62,8 +61,11 @@
   body
 ) = {
   let date = resolve-date(date)
-  let show-git-stamp = if show-git == auto { has-git } else { show-git }
-  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: date, doc-type: doc-type, revision: revision)
+  // Default (auto): always render the footer stamp, so a build with no git
+  // provenance still shows a visible placeholder instead of silently nothing.
+  // `show-git: false` opts out entirely.
+  let show-git-stamp = if show-git == auto { true } else { show-git }
+  let the-doc-id = format-doc-id(code: code, uid: uid, year: year, date: date, doc-type: doc-type, revision: revision)
 
   set document(
     title: if title != none { title } else { doc-type },
@@ -80,16 +82,18 @@
     header: context {
       let page-num = counter(page).get().first()
       if page-num > 1 and not short {
+        // Running header shows the current top-level section: the last
+        // level-1 heading that starts on or before this page. Querying "the
+        // last heading before here()" instead put the *previous* section's
+        // title on the page where the next section opens (e.g. "Contents"
+        // bled onto the first body page).
+        let here-page = here().page()
+        let secs = query(heading.where(level: 1)).filter(h => h.location().page() <= here-page)
         grid(
           columns: (1fr, auto),
           align: (left, right),
-          {
-            let headings = query(selector(heading).before(here()))
-            if headings.len() > 0 {
-              headings.last().body
-            }
-          },
-          if the-doc-id != none { the-doc-id }
+          if secs.len() > 0 { secs.last().body },
+          if the-doc-id != none { the-doc-id },
         )
         line(length: 100%, stroke: 0.5pt)
       }
@@ -127,8 +131,12 @@
   set math.equation(numbering: equation-numbering)
   set heading(numbering: heading-numbering)
 
+  // Body sections open on a fresh page. Front-matter headings (Revision
+  // History, Introduction, Table of Contents) are marked `outlined: false`
+  // and place their own weak break, so they must not break again here —
+  // a second break inside their page left a blank page before each.
   show heading.where(level: 1): it => {
-    pagebreak(weak: true)
+    if it.outlined { pagebreak(weak: true) }
     set text(size: 16pt, weight: "bold")
     block(spacing: 1.5em, it)
   }
@@ -272,58 +280,60 @@
 
   set-accent(accent)
 
-  // Front matter (non-short only)
+  // Front matter (non-short only). Each section opens on its own page with a
+  // weak break and carries the normal running header/footer; the headings are
+  // `outlined: false` so they stay out of the table of contents without also
+  // dropping their page furniture.
   if not short {
-    if revision-history.len() > 0 or show-git-stamp {
-      page(header: none, footer: none)[
-        #heading(outlined: false, numbering: none)[Revision History]
-        #v(1em)
-        #table(
-          columns: (auto, auto, auto, 1fr),
-          stroke: 0.5pt + luma(180),
-          inset: 8pt,
-          fill: (_, y) => if y == 0 { luma(240) },
-          table.header(
-            [*Rev.*], [*Date*], [*Author*], [*Description*],
-          ),
-          ..revision-history.map(entry => (
-            entry.at("rev", default: ""),
-            entry.at("date", default: ""),
-            entry.at("author", default: ""),
-            entry.at("description", default: []),
-          )).flatten(),
-          ..if show-git-stamp {(
-            text(style: "italic")[Build],
-            text(style: "italic", if git-info.date != none { git-info.date } else { [—] }),
-            text(style: "italic")[—],
-            text(style: "italic", font: font-mono, {
-              if git-info.short != none {
-                let h = git-info.short
-                if git-info.dirty { h + "*" } else { h }
-              } else { "untracked" }
-              if git-info.branch != none { [ (#git-info.branch)] }
-              if git-info.tag != none { [ #git-info.tag] }
-            }),
-          )} else {()}
-        )
-      ]
+    if revision-history.len() > 0 or (show-git-stamp and has-git) {
+      pagebreak(weak: true)
+      heading(outlined: false, numbering: none)[Revision History]
+      v(1em)
+      table(
+        columns: (auto, auto, auto, 1fr),
+        stroke: 0.5pt + luma(180),
+        inset: 8pt,
+        fill: (_, y) => if y == 0 { luma(240) },
+        table.header(
+          [*Rev.*], [*Date*], [*Author*], [*Description*],
+        ),
+        ..revision-history.map(entry => (
+          entry.at("rev", default: ""),
+          entry.at("date", default: ""),
+          entry.at("author", default: ""),
+          entry.at("description", default: []),
+        )).flatten(),
+        // A "Build" row only when there is a real commit to cite; the footer
+        // carries the placeholder for provenance-less builds.
+        ..if show-git-stamp and has-git {(
+          text(style: "italic")[Build],
+          text(style: "italic", if git-info.date != none { git-info.date } else { [—] }),
+          text(style: "italic")[—],
+          text(style: "italic", font: font-mono, {
+            let h = git-info.short
+            if git-info.dirty { h + "*" } else { h }
+            if git-info.branch != none { [ (#git-info.branch)] }
+            if git-info.tag != none { [ #git-info.tag] }
+          }),
+        )} else {()}
+      )
     }
 
     if introduction != none {
-      page(header: none, footer: none)[
-        #heading(outlined: false, numbering: none)[Introduction]
-        #v(1em)
-        #set par(justify: true)
-        #introduction
-      ]
+      pagebreak(weak: true)
+      heading(outlined: false, numbering: none)[Introduction]
+      v(1em)
+      introduction
     }
 
     if toc {
-      page(header: none, footer: none)[
-        #heading(outlined: false, numbering: none)[Table of Contents]
-        #v(1em)
-        #outline(indent: 1.5em, depth: toc-depth)
-      ]
+      pagebreak(weak: true)
+      heading(outlined: false, numbering: none)[Table of Contents]
+      v(1em)
+      // `title: none`: the section heading above is the title. The outline's
+      // own default title would add a second "Contents" heading — the source
+      // of the stray page and the wrong running header on the next page.
+      outline(title: none, indent: 1.5em, depth: toc-depth)
     }
   }
 

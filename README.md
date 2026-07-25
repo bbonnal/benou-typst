@@ -85,7 +85,7 @@ Backward-compatible with the original `benou` template (v0.0.1) — the `benou` 
   doc-type: "Technical Report",     // sets the TR in the doc-ID
   author: "Jane Doe",
   code: "BENOU",                    // doc-ID prefix
-  sequence: 1,                      // → BENOU-26-0001-TR
+  uid: "K7X2QF",                    // baked by `benou new` → BENOU-26-K7X2QF-TR
   revision: 1,                      // → …-TR-R1
   draft: false,                     // DRAFT watermark
   confidential: false,              // CONFIDENTIAL watermark
@@ -196,7 +196,7 @@ Follows SN 010130 / DIN 5008: the recipient block lands in the C5/6 envelope win
 
 #show: invoice.with(
   kind: "invoice",                   // "invoice" or "quote"
-  sequence: 42,                      // → doc-ID BENOU-26-0042-IN
+  uid: "M4TWR8",                     // → doc-ID BENOU-26-M4TWR8-IN
   date: datetime.today(),
   due-date: datetime(year: 2026, month: 5, day: 28),
   sender-name: "Company SA",
@@ -301,7 +301,7 @@ The `benou` script (repo root) wraps `typst` so every PDF is traceable to a
 commit:
 
 ```sh
-benou new <layout> [name]     # scaffold a document directory (see below)
+benou new <layout> [name]     # scaffold a doc dir (-c CODE for a custom ID prefix)
 benou compile                 # one-shot build with git provenance → out/
 benou watch                   # rebuild on save (git info frozen at start)
 benou release                 # strict build: clean tree + tag required

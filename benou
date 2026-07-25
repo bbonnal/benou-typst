@@ -28,13 +28,19 @@ benou — the benou document toolchain.
   benou manual [--path]         print the usage manual (or its path)
   benou cheatsheet [--path]     print the authoring reference (or its path)
 
-Layout: every document is a directory, <layout>-<name>/ (e.g.
-report-thermal-analysis/): the .typ source at the top, assets/ for inputs
+Layout: every document is a directory named for its full ID, <doc-id>-<name>/
+(e.g. BENOU-26-X76CNE-TR-thermal-analysis/): the .typ source at the top, assets/
+for inputs
 (figures/ for anything embedded, data/ for anything parsed, bib/refs.yml +
 bib/papers/<citekey>.pdf for anything cited), out/ (gitignored) for builds.
 Inside one, compile/watch/release need no file argument and write to out/;
 release names the artifact out/<name>-<tag>.pdf. `new` initializes a git
 repo when scaffolding outside one, so provenance works from the first build.
+
+Code: the ID starts with the document code, BENOU by default. Pass -c CODE (or
+--code CODE; letters and digits) to `new` to stamp a different code into both
+the ID and the folder — for a document made for another client, project, or
+occasion. E.g. `benou new -c ACME report offer` → ACME-26-<uid>-TR-offer/.
 
 Provenance (compile/watch/release): git state of the *document's* repo is
 injected as --input flags (git-hash/short/branch/dirty/date/tag). git-date is
@@ -53,29 +59,84 @@ EOF
 
 # ---------------------------------------------------------------- new ------
 
+# A short, stable document slug, generated once at scaffold time. Crockford
+# base32 minus the easily-confused glyphs (0 O 1 I L U): a 30-symbol alphabet,
+# 6 chars → ~7.3e8 values, drawn unbiased by rejection sampling (accept bytes
+# < 240 = 8 × 30). Baked into the source so a document is unique from birth
+# without any shared counter — never regenerate it, or the ID changes.
+gen_uid() {
+  local alphabet='23456789ABCDEFGHJKMNPQRSTVWXYZ' out='' b
+  while [ "${#out}" -lt 6 ]; do
+    b=$(od -An -N1 -tu1 /dev/urandom | tr -d '[:space:]')
+    [ "$b" -lt 240 ] && out="$out${alphabet:$((b % 30)):1}"
+  done
+  printf '%s' "$out"
+}
+
 cmd_new() {
-  local layout="${1:-}" name="${2:-}"
+  local code="BENOU" layout="" name="" positional=()
   local layouts="report slides letter cv invoice"
-  [ -n "$layout" ] || die "usage: benou new <${layouts// /|}> [name]"
+
+  # Flags may sit anywhere among the positionals. -c/--code sets the document
+  # code — the ID prefix, BENOU by default — for a document made for a
+  # different client, project, or occasion.
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -c|--code) shift; [ "$#" -gt 0 ] || die "--code needs a value"; code="$1" ;;
+      --code=*)  code="${1#*=}" ;;
+      -*)        die "unknown flag '$1' (usage: benou new [-c CODE] <${layouts// /|}> [name])" ;;
+      *)         positional+=("$1") ;;
+    esac
+    shift
+  done
+  layout="${positional[0]:-}"
+  name="${positional[1]:-}"
+
+  [ -n "$layout" ] || die "usage: benou new [-c CODE] <${layouts// /|}> [name]"
   case " $layouts " in
     *" $layout "*) ;;
     *) die "unknown layout '$layout' (expected one of: $layouts)" ;;
   esac
+  # The code becomes a filename prefix and the ID's first field, so it must be
+  # a single hyphen-free token — letters and digits only.
+  case "$code" in
+    ""|*[!A-Za-z0-9]*) die "--code must be letters and digits only (got '$code')" ;;
+  esac
 
-  local version author template
+  local version author template uid
   version=$(latest_version)
   template="$ROOT/templates/$layout.typ"
   [ -f "$template" ] || die "template missing: $template"
 
-  # One directory per document: <layout>-<name>/ holds <name>.typ, assets/
-  # for inputs, out/ (gitignored) for builds. Unnamed docs collapse to
-  # <layout>/ + <layout>.typ; an already-prefixed name is not doubled.
+  # The unique slug, generated once and baked into the source (see the sed
+  # below). It is the invariant heart of the ID: even if the code, type, or
+  # year later change, searching the slug always finds the document.
+  uid=$(gen_uid)
+
+  # Folder and file are named for the full document ID — the same string the
+  # layout prints on the PDF (CODE-YY-UID-TYPE) — so a PDF's printed ID leads
+  # straight back to its source on disk. Built here from the code (default
+  # BENOU), the current year, and the layout's default type; the uid is the
+  # part that never drifts, so it stays the reliable search key.
+  local abbrev
+  case "$layout" in
+    report)  abbrev=TR ;;
+    slides)  abbrev=SL ;;
+    letter)  abbrev=LT ;;
+    cv)      abbrev=CV ;;
+    invoice) abbrev=IN ;;
+    *)       abbrev=$(printf '%s' "$layout" | cut -c1-2 | tr '[:lower:]' '[:upper:]') ;;
+  esac
+  local doc_id="$code-$(date +%y)-$uid-$abbrev"
+
+  # <doc-id>-<name>/ holds <doc-id>-<name>.typ, assets/ for inputs, out/
+  # (gitignored) for builds. With no name the ID stands alone — its type field
+  # already says which layout it is.
   name="${name%.typ}"
   name="${name// /-}"
-  name="${name#"$layout"-}"
-  local dir="$layout${name:+-$name}"
-  name="${name:-$layout}"
-  local target="$dir/$name.typ"
+  local base="$doc_id${name:+-$name}"
+  local dir="$base"
+  local target="$dir/$base.typ"
   [ ! -e "$dir" ] || die "$dir/ already exists, not overwriting"
 
   author=$(git config user.name 2>/dev/null || true)
@@ -115,6 +176,7 @@ YML
   esac
 
   sed -e "s/{{VERSION}}/$version/g" -e "s/{{AUTHOR}}/$author/g" \
+      -e "s/{{UID}}/$uid/g" -e "s/{{CODE}}/$code/g" \
     "$template" > "$target"
   echo "benou: created $dir/ ($layout, @local/benou:$version)"
 

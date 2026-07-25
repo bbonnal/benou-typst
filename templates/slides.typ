@@ -2,6 +2,8 @@
 #import "@local/benou:{{VERSION}}": slides, two-col-slide, highlight-box, speaker-note
 
 #show: slides.with(
+  uid: "{{UID}}",      // unique ID, generated once by `benou new` (never edit)
+  code: "{{CODE}}",    // ID prefix (default BENOU; set with `benou new -c CODE`)
   title: "Presentation Title",
   subtitle: "Subtitle",
   author: "{{AUTHOR}}",

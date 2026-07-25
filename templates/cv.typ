@@ -2,6 +2,8 @@
 #import "@local/benou:{{VERSION}}": cv, cv-entry, cv-skill-group, cv-language
 
 #show: cv.with(
+  uid: "{{UID}}",      // unique ID, generated once by `benou new` (never edit)
+  code: "{{CODE}}",    // ID prefix (default BENOU; set with `benou new -c CODE`)
   name: "{{AUTHOR}}",
   title: "Job Title",
   email: "you@example.org",

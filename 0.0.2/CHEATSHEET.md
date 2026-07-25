@@ -18,7 +18,7 @@ Build with the `benou` CLI so the PDF carries git provenance: `benou compile <fi
   author: "Name",
   doc-type: "Technical Report",  // or "Documentation", "Proposal", etc.
   code: "PROJ",
-  sequence: 1,
+  uid: "K7X2QF",
   revision: 1,
   draft: false,       // adds DRAFT watermark
   heading-numbering: "1.1",  // numbered sections (default: none)
@@ -84,7 +84,7 @@ Letter body text.
 #import "@local/benou:0.0.2": invoice
 #show: invoice.with(
   kind: "invoice",    // or "quote"
-  sequence: 1,
+  uid: "M4TWR8",
   date: datetime(year: 2026, month: 1, day: 15),
   due-date: datetime(year: 2026, month: 2, day: 15),
   sender-name: "Company", sender-address: [Address],

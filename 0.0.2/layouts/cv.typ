@@ -18,15 +18,14 @@
   lang: "en",
   paper: "a4",
   show-git: auto,
-  doc-id: none,
   code: "BENOU",
-  sequence: none,
+  uid: none,
   year: none,
   revision: none,
   body,
 ) = {
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
-  let the-doc-id = format-doc-id(doc-id: doc-id, code: code, sequence: sequence, year: year, date: resolve-date(auto), doc-type: "CV", revision: revision)
+  let the-doc-id = format-doc-id(code: code, uid: uid, year: year, date: resolve-date(auto), doc-type: "CV", revision: revision)
   let pal = accent-palette(accent)
 
   set document(
