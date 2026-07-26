@@ -3,7 +3,7 @@
 #import "../utils/typography.typ": font-sans
 #import "../utils/letterhead.typ": letterhead
 #import "../utils/versioning.typ": git-stamp, has-git, resolve-date, provenance-keywords
-#import "../utils/docid.typ": format-doc-id
+#import "../utils/docid.typ": format-doc-id, resolve-identity
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
 
@@ -41,8 +41,11 @@
   lang: "en",
   show-git: auto,
 
-  // Document ID
-  code: "BENOU",
+  // Document ID — frozen at creation in .benou-id, handed over whole with
+  // `id: toml(".benou-id")`. The fields below still work for sources written
+  // before that, but must not contradict a frozen value.
+  id: none,
+  code: none,
   uid: none,
   year: none,
   revision: none,
@@ -51,7 +54,11 @@
 ) = {
   let date = resolve-date(date)
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
-  let the-doc-id = format-doc-id(code: code, uid: uid, year: year, date: date, doc-type: "Letter", revision: revision)
+  let ident = resolve-identity(id, code: code, uid: uid, year: year, default-type: "Letter")
+  let the-doc-id = format-doc-id(
+    code: ident.code, uid: ident.uid, year: ident.year, date: date,
+    doc-type: ident.doc-type, abbrev: ident.abbrev, revision: revision,
+  )
 
   set document(
     title: if subject != none { subject } else { "Letter" },

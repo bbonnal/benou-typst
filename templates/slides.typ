@@ -2,8 +2,7 @@
 #import "@local/benou:{{VERSION}}": *
 
 #show: slides.with(
-  uid: "{{UID}}",      // unique ID, generated once by `benou new` (never edit)
-  code: "{{CODE}}",    // ID prefix (default BENOU; set with `benou new -c CODE`)
+  id: toml(".benou-id"),  // frozen identity: type, code, year, uid
   title: "Presentation Title",
   subtitle: "Subtitle",
   author: "{{AUTHOR}}",

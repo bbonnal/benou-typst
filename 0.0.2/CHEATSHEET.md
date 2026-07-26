@@ -4,7 +4,9 @@ Import: `#import "@local/benou:0.0.2": ...` (or `#import "lib.typ": ...` from in
 
 All layouts use `#show: layout.with(...)` to configure, then standard Typst content follows. Components inherit the layout's accent color automatically — no need to pass `accent:` unless overriding.
 
-Build with the `benou` CLI so the PDF carries git provenance: `benou compile <file>` / `benou watch <file>` / `benou release <file>` (strict: clean tree + tag). Scaffold with `benou new <layout> [name]`. Layouts default `date: auto` — the file's last-commit date when built through `benou`, today otherwise.
+Build with the `benou` CLI so the PDF carries git provenance: `benou compile <file>` / `benou watch <file>` / `benou release <file>` (strict: clean tree + tag). Scaffold with `benou new <type> [name]` — the type (`benou -h` lists them) picks the layout. Layouts default `date: auto` — the file's last-commit date when built through `benou`, today otherwise.
+
+The doc-ID fields — type, code, year, uid — are frozen at creation in the document's `.benou-id` and read from there with `id: toml(".benou-id")`, so they are not written in the source at all. `benou retype <type>` changes the type. Passing them by hand (`uid:`, `code:`, `doc-type:`, `kind:`) still works for sources written without a record, but a value that contradicts one is an error.
 
 ---
 
@@ -14,11 +16,9 @@ Build with the `benou` CLI so the PDF carries git provenance: `benou compile <fi
 ```typst
 #import "@local/benou:0.0.2": report
 #show: report.with(
+  id: toml(".benou-id"),  // frozen: type, code, year, uid
   title: "My Report",
   author: "Name",
-  doc-type: "Technical Report",  // or "Documentation", "Proposal", etc.
-  code: "PROJ",
-  uid: "K7X2QF",
   revision: 1,
   draft: false,       // adds DRAFT watermark
   heading-numbering: "1.1",  // numbered sections (default: none)
@@ -83,8 +83,7 @@ Letter body text.
 ```typst
 #import "@local/benou:0.0.2": invoice
 #show: invoice.with(
-  kind: "invoice",    // or "quote"
-  uid: "M4TWR8",
+  id: toml(".benou-id"),  // frozen: invoice or quote (`benou retype quote`), code, year, uid
   date: datetime(year: 2026, month: 1, day: 15),
   due-date: datetime(year: 2026, month: 2, day: 15),
   sender-name: "Company", sender-address: [Address],

@@ -2,11 +2,9 @@
 #import "@local/benou:{{VERSION}}": *
 
 #show: report.with(
+  id: toml(".benou-id"),  // frozen identity: type, code, year, uid — `benou retype` changes the type
   title: "Document Title",
-  doc-type: "Technical Report",
   author: "{{AUTHOR}}",
-  code: "{{CODE}}",     // ID prefix (default BENOU; set with `benou new -c CODE`)
-  uid: "{{UID}}",       // unique ID, generated once by `benou new` (never edit)
   // date: auto — prints this file's last-commit date when built with benou
   draft: true,
   toc: true,

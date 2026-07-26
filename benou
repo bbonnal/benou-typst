@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # benou — the benou document toolchain: scaffold, compile, watch, release.
 # Usage and provenance semantics: `benou --help` (usage() below) and the
-# package README, section "The benou CLI". Tests: tests/smoke.sh.
+# package README, section "The benou CLI".
 
 set -euo pipefail
 
@@ -21,7 +21,8 @@ usage() {
   cat <<'EOF'
 benou — the benou document toolchain.
 
-  benou new <layout> [name]     scaffold a document directory (report|slides|letter|cv|invoice)
+  benou new <type> [name]       scaffold a document directory (types below)
+  benou retype <type>           change a document's type, renaming it to match
   benou compile [flags] [file]  typst compile with git provenance injected
   benou watch   [flags] [file]  typst watch with git provenance injected
   benou release [flags] [file]  strict build: clean tree + tag required, hermetic fonts
@@ -36,6 +37,22 @@ bib/papers/<citekey>.pdf for anything cited), out/ (gitignored) for builds.
 Inside one, compile/watch/release need no file argument and write to out/;
 release names the artifact out/<name>-<tag>.pdf. `new` initializes a git
 repo when scaffolding outside one, so provenance works from the first build.
+
+EOF
+  type_list
+  cat <<'EOF'
+The type is the first argument to `new`, given as an abbrev or as a name —
+`benou new PR offer`, `benou new proposal offer`, `benou new "weekly report"`
+are the same thing. A layout name also works and means that layout's own type,
+so `benou new report` is `benou new TR`, exactly as it always was.
+
+Frozen fields: the type, code, year and uid are set once, at creation, in the
+document's .benou-id. The source reads them from there — `id: toml(".benou-id")`
+— instead of repeating them, so the folder name, the file name and the ID
+printed on the PDF cannot drift apart. Do not edit that file by hand: a source
+that contradicts it fails to build, and `benou retype <type>` is what changes a
+type (it rewrites the record and renames the folder and file to match). The uid
+never changes, which is why it is the thing to search for.
 
 Code: the ID starts with the document code, BENOU by default. Pass -c CODE (or
 --code CODE; letters and digits) to `new` to stamp a different code into both
@@ -57,12 +74,85 @@ Loose .typ files (no document directory) build exactly as before.
 EOF
 }
 
+# -------------------------------------------------------------- types ------
+
+# The document types: the ID's TYPE field, the layout each type is written in,
+# and the name the layout prints. The type is what a user picks — it implies the
+# layout, so `benou new` needs nothing else. Every abbrev here must stay equal to
+# the one type-abbrevs gives that name in <version>/utils/docid.typ: this side
+# names the folder, that side prints the ID, and nothing checks them for you —
+# edit the two together.
+doc_types() {
+  cat <<'EOF'
+TR report Technical Report
+GA report General Announcement
+EP report Engineering Policy
+DC report Documentation
+PR report Proposal
+DS report Datasheet
+WR report Weekly Report
+IN invoice Invoice
+QT invoice Quote
+LT letter Letter
+CV cv CV
+SL slides Presentation
+EOF
+}
+
+type_list() {
+  echo "Types (the type is the ID's TYPE field and picks the layout):"
+  local ab lay name
+  while read -r ab lay name; do
+    printf '  %-3s %-22s %s\n' "$ab" "$name" "$lay"
+  done < <(doc_types)
+  echo
+}
+
+# Resolve a user-typed token to one row of the table, into TYPE_ABBREV /
+# TYPE_LAYOUT / TYPE_NAME. Accepts the abbrev (PR), the name in any case with
+# spaces or hyphens (weekly-report), or a layout name — which means that
+# layout's own type, so every `benou new report` from before still works.
+resolve_type() {
+  local token="$1" norm ab lay name nname
+  case "$token" in
+    report)  token=TR ;;
+    slides)  token=SL ;;
+    letter)  token=LT ;;
+    cv)      token=CV ;;
+    invoice) token=IN ;;
+  esac
+  norm="${token,,}"; norm="${norm// /-}"
+  while read -r ab lay name; do
+    nname="${name,,}"; nname="${nname// /-}"
+    if [ "$norm" = "${ab,,}" ] || [ "$norm" = "$nname" ]; then
+      TYPE_ABBREV="$ab"; TYPE_LAYOUT="$lay"; TYPE_NAME="$name"
+      return 0
+    fi
+  done < <(doc_types)
+  return 1
+}
+
+# One field out of a .benou-id record (TOML `key = "value"`, comments allowed).
+# One sed rather than a pipeline: `q` after the first match keeps it from being
+# a pipe some stage can exit early on, which pipefail would turn into a failure.
+id_field() {
+  sed -n "/^[[:space:]]*$1[[:space:]]*=/{
+            s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//
+            s/[[:space:]]*#.*\$//
+            s/[[:space:]]*\$//
+            s/^\"//
+            s/\"\$//
+            p
+            q
+          }" "${2:-.benou-id}"
+}
+
 # ---------------------------------------------------------------- new ------
 
 # A short, stable document slug, generated once at scaffold time. Crockford
 # base32 minus the easily-confused glyphs (0 O 1 I L U): a 30-symbol alphabet,
 # 6 chars → ~7.3e8 values, drawn unbiased by rejection sampling (accept bytes
-# < 240 = 8 × 30). Baked into the source so a document is unique from birth
+# < 240 = 8 × 30). Frozen in .benou-id so a document is unique from birth
 # without any shared counter — never regenerate it, or the ID changes.
 gen_uid() {
   local alphabet='23456789ABCDEFGHJKMNPQRSTVWXYZ' out='' b
@@ -74,8 +164,7 @@ gen_uid() {
 }
 
 cmd_new() {
-  local code="BENOU" layout="" name="" positional=()
-  local layouts="report slides letter cv invoice"
+  local code="BENOU" token="" name="" positional=()
 
   # Flags may sit anywhere among the positionals. -c/--code sets the document
   # code — the ID prefix, BENOU by default — for a document made for a
@@ -84,50 +173,41 @@ cmd_new() {
     case "$1" in
       -c|--code) shift; [ "$#" -gt 0 ] || die "--code needs a value"; code="$1" ;;
       --code=*)  code="${1#*=}" ;;
-      -*)        die "unknown flag '$1' (usage: benou new [-c CODE] <${layouts// /|}> [name])" ;;
+      -*)        die "unknown flag '$1' (usage: benou new [-c CODE] <type> [name])" ;;
       *)         positional+=("$1") ;;
     esac
     shift
   done
-  layout="${positional[0]:-}"
+  token="${positional[0]:-}"
   name="${positional[1]:-}"
 
-  [ -n "$layout" ] || die "usage: benou new [-c CODE] <${layouts// /|}> [name]"
-  case " $layouts " in
-    *" $layout "*) ;;
-    *) die "unknown layout '$layout' (expected one of: $layouts)" ;;
-  esac
+  [ -n "$token" ] || die "usage: benou new [-c CODE] <type> [name]
+$(type_list)"
+  resolve_type "$token" || die "unknown type '$token'
+$(type_list)"
   # The code becomes a filename prefix and the ID's first field, so it must be
   # a single hyphen-free token — letters and digits only.
   case "$code" in
     ""|*[!A-Za-z0-9]*) die "--code must be letters and digits only (got '$code')" ;;
   esac
 
-  local version author template uid
+  local version author template uid year
   version=$(latest_version)
-  template="$ROOT/templates/$layout.typ"
+  template="$ROOT/templates/$TYPE_LAYOUT.typ"
   [ -f "$template" ] || die "template missing: $template"
 
-  # The unique slug, generated once and baked into the source (see the sed
-  # below). It is the invariant heart of the ID: even if the code, type, or
-  # year later change, searching the slug always finds the document.
+  # The unique slug, generated once and frozen in .benou-id (written below). It
+  # is the invariant heart of the ID: even if the code or type later change,
+  # searching the slug always finds the document.
   uid=$(gen_uid)
+  year=$(date +%y)
 
   # Folder and file are named for the full document ID — the same string the
   # layout prints on the PDF (CODE-YY-UID-TYPE) — so a PDF's printed ID leads
-  # straight back to its source on disk. Built here from the code (default
-  # BENOU), the current year, and the layout's default type; the uid is the
-  # part that never drifts, so it stays the reliable search key.
-  local abbrev
-  case "$layout" in
-    report)  abbrev=TR ;;
-    slides)  abbrev=SL ;;
-    letter)  abbrev=LT ;;
-    cv)      abbrev=CV ;;
-    invoice) abbrev=IN ;;
-    *)       abbrev=$(printf '%s' "$layout" | cut -c1-2 | tr '[:lower:]' '[:upper:]') ;;
-  esac
-  local doc_id="$code-$(date +%y)-$uid-$abbrev"
+  # straight back to its source on disk. Every field of it comes from the record
+  # written below, which is the only place they live: the source reads them from
+  # there rather than repeating them, so name and printed ID cannot disagree.
+  local doc_id="$code-$year-$uid-$TYPE_ABBREV"
 
   # <doc-id>-<name>/ holds <doc-id>-<name>.typ, assets/ for inputs, out/
   # (gitignored) for builds. With no name the ID stands alone — its type field
@@ -144,7 +224,24 @@ cmd_new() {
 
   mkdir -p "$dir/out"
   printf 'out/\n' > "$dir/.gitignore"
-  case "$layout" in
+
+  # The frozen identity, committed with the scaffold. Written once here and
+  # afterwards only by `benou retype`.
+  cat > "$dir/.benou-id" <<EOF
+# benou document identity — written once by \`benou new\`. Do not edit.
+# The source reads these fields (id: toml(".benou-id")), and the folder and the
+# .typ file are named for the ID they spell, so the three cannot drift apart.
+# To change the type, run \`benou retype <type>\`: it renames the document too.
+
+uid    = "$uid"
+code   = "$code"
+year   = "$year"
+type   = "$TYPE_NAME"
+abbrev = "$TYPE_ABBREV"
+layout = "$TYPE_LAYOUT"
+EOF
+
+  case "$TYPE_LAYOUT" in
     report|slides)
       # Assets split by role, not format: figures/ = anything embedded,
       # data/ = anything parsed, bib/ = anything cited (paper PDFs filed
@@ -175,16 +272,17 @@ YML
       ;;
   esac
 
+  # Only the package version and the author go into the source; the identity
+  # stays in .benou-id, where the source reads it.
   sed -e "s/{{VERSION}}/$version/g" -e "s/{{AUTHOR}}/$author/g" \
-      -e "s/{{UID}}/$uid/g" -e "s/{{CODE}}/$code/g" \
     "$template" > "$target"
-  echo "benou: created $dir/ ($layout, @local/benou:$version)"
+  echo "benou: created $dir/ ($TYPE_NAME, $TYPE_LAYOUT layout, @local/benou:$version)"
 
   # Provenance is git-based — give the document a repo from birth.
   if ! git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
     git -C "$dir" init -q
     if git -C "$dir" add -A >/dev/null 2>&1 \
-       && git -C "$dir" commit -qm "Scaffold $dir (benou new $layout)" >/dev/null 2>&1; then
+       && git -C "$dir" commit -qm "Scaffold $dir (benou new $TYPE_ABBREV)" >/dev/null 2>&1; then
       echo "benou: initialized a git repo in $dir/ (provenance needs one)"
     else
       echo "benou: initialized a git repo in $dir/ — initial commit failed; set git user.name/user.email, then commit"
@@ -192,6 +290,94 @@ YML
   fi
 
   echo "benou: next → cd $dir && benou watch"
+}
+
+# ------------------------------------------------------------- retype ------
+
+# The type is part of the ID, and the ID names the folder and the file — so
+# changing a type means renaming the document. This is the sanctioned way to do
+# it: the record is rewritten and both names follow in the same step, so nothing
+# is left disagreeing. The uid does not change; it is the same document.
+cmd_retype() {
+  local token="${1:-}"
+  [ -n "$token" ] || die "usage: benou retype <type>   (run it inside a document directory)
+$(type_list)"
+  [ -f .benou-id ] || die "no .benou-id here — run this inside a document directory made by \`benou new\`"
+
+  local old_uid old_code old_year old_abbrev old_layout old_type
+  old_uid=$(id_field uid)
+  old_code=$(id_field code)
+  old_year=$(id_field year)
+  old_abbrev=$(id_field abbrev)
+  old_layout=$(id_field layout)
+  old_type=$(id_field type)
+  [ -n "$old_uid" ] && [ -n "$old_code" ] && [ -n "$old_year" ] \
+    && [ -n "$old_abbrev" ] && [ -n "$old_layout" ] \
+    || die ".benou-id is incomplete (need uid, code, year, abbrev, layout) — restore it from git first"
+
+  resolve_type "$token" || die "unknown type '$token'
+$(type_list)"
+  # Retyping within a layout is a relabelling; across layouts it would be a
+  # different document written a different way, so it is a new scaffold instead.
+  [ "$TYPE_LAYOUT" = "$old_layout" ] \
+    || die "a $old_type is written in the $old_layout layout, a $TYPE_NAME in the $TYPE_LAYOUT layout — that is a different document, not a retype: \`benou new $token <name>\`"
+  if [ "$TYPE_ABBREV" = "$old_abbrev" ]; then
+    echo "benou: already $TYPE_NAME ($TYPE_ABBREV) — nothing to change"
+    return
+  fi
+
+  local old_id="$old_code-$old_year-$old_uid-$old_abbrev"
+  local new_id="$old_code-$old_year-$old_uid-$TYPE_ABBREV"
+  local old_dir new_dir
+  old_dir=$(basename "$PWD")
+  case "$old_dir" in
+    "$old_id"|"$old_id"-*) new_dir="$new_id${old_dir#$old_id}" ;;
+    *) die "this directory is named $old_dir, not $old_id[-<name>] — rename it to match .benou-id first, so the retype has something to follow" ;;
+  esac
+
+  local here parent top in_repo=0
+  here=$(readlink -f "$PWD")
+  parent=$(dirname "$here")
+  top=$(git rev-parse --show-toplevel 2>/dev/null || true)
+  [ -n "$top" ] && in_repo=1
+
+  # Rename the source too, so dir == stem holds and no-arg builds keep working.
+  local src stem new_src=""
+  src=$(discover_input)
+  stem="${src%.typ}"
+  case "$stem" in
+    "$old_id"|"$old_id"-*) new_src="$new_id${stem#$old_id}.typ" ;;
+  esac
+  if [ -n "$new_src" ]; then
+    if [ "$in_repo" -eq 1 ] && git ls-files --error-unmatch "$src" >/dev/null 2>&1; then
+      git mv "$src" "$new_src"       # tracked: let git record the rename
+    else
+      mv "$src" "$new_src"
+    fi
+  fi
+
+  sed -i -e "s|^type[[:space:]]*=.*|type   = \"$TYPE_NAME\"|" \
+         -e "s|^abbrev[[:space:]]*=.*|abbrev = \"$TYPE_ABBREV\"|" .benou-id
+
+  # Let git record the move when there is something tracked to move. A document
+  # that is its own repository has no tracked directory name (the repo travels
+  # with it), and one scaffolded but not yet committed has no tracked files at
+  # all — `git mv` refuses both, and a plain rename is right for them.
+  if [ "$in_repo" -eq 1 ] && [ "$(readlink -f "$top")" != "$here" ] \
+     && [ -n "$(git ls-files -- .)" ]; then
+    git -C "$parent" mv "$old_dir" "$new_dir"
+  else
+    mv "$here" "$parent/$new_dir"
+  fi
+
+  echo "benou: $old_type → $TYPE_NAME ($old_abbrev → $TYPE_ABBREV)"
+  [ -n "$new_src" ] && echo "benou:   $src → $new_src"
+  echo "benou:   $old_dir/ → $new_dir/"
+  echo "benou: uid unchanged ($old_uid) — same document, new type"
+  if [ -n "$(ls -A "$parent/$new_dir/out" 2>/dev/null || true)" ]; then
+    echo "benou: out/ still holds artifacts named for the old ID — rebuild to replace them"
+  fi
+  echo "benou: next → cd ../$new_dir && benou compile"
 }
 
 # --------------------------------------------------------- git context -----
@@ -430,6 +616,7 @@ cmd_cheatsheet() {
 case "${1:-}" in
   -h|--help|help) usage ;;
   new)            shift; cmd_new "$@" ;;
+  retype)         shift; cmd_retype "$@" ;;
   compile)        shift; run_typst compile "$@" ;;
   watch)          shift; run_typst watch "$@" ;;
   release)        shift; cmd_release "$@" ;;

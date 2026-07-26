@@ -81,11 +81,9 @@ Backward-compatible with the original `benou` template (v0.0.1) — the `benou` 
 #import "@local/benou:0.0.2": report
 
 #show: report.with(
+  id: toml(".benou-id"),            // frozen doc-ID fields → BENOU-26-K7X2QF-TR
   title: "Quarterly Analysis",
-  doc-type: "Technical Report",     // sets the TR in the doc-ID
   author: "Jane Doe",
-  code: "BENOU",                    // doc-ID prefix
-  uid: "K7X2QF",                    // baked by `benou new` → BENOU-26-K7X2QF-TR
   revision: 1,                      // → …-TR-R1
   draft: false,                     // DRAFT watermark
   confidential: false,              // CONFIDENTIAL watermark
@@ -195,8 +193,7 @@ Follows SN 010130 / DIN 5008: the recipient block lands in the C5/6 envelope win
 #import "@local/benou:0.0.2": invoice
 
 #show: invoice.with(
-  kind: "invoice",                   // "invoice" or "quote"
-  uid: "M4TWR8",                     // → doc-ID BENOU-26-M4TWR8-IN
+  id: toml(".benou-id"),             // frozen doc-ID fields → BENOU-26-M4TWR8-IN
   date: datetime.today(),
   due-date: datetime(year: 2026, month: 5, day: 28),
   sender-name: "Company SA",
@@ -293,7 +290,6 @@ benou                           CLI: new / compile / watch / release / manual / 
 MANUAL.md                       Usage manual, written by hand (`benou manual`)
 templates/                      Scaffolds used by `benou new`
 fonts/                          Vendored Source Sans 3 + JetBrainsMono NF (OFL)
-tests/smoke.sh                  End-to-end CLI + provenance test suite
 preview-all.sh                  Compile all examples into one HTML preview
 editors/
   nvim/benou-typst.lua          Neovim kit (tinymist LSP, preview, snippets)
@@ -306,7 +302,8 @@ The `benou` script (repo root) wraps `typst` so every PDF is traceable to a
 commit:
 
 ```sh
-benou new <layout> [name]     # scaffold a doc dir (-c CODE for a custom ID prefix)
+benou new <type> [name]       # scaffold a doc dir (-c CODE for a custom ID prefix)
+benou retype <type>           # change the type, renaming the document to match
 benou compile                 # one-shot build with git provenance → out/
 benou watch                   # rebuild on save (git info frozen at start)
 benou release                 # strict build: clean tree + tag required
@@ -323,6 +320,7 @@ prefixed by its layout so a folder of documents sorts by type:
 ```
 report-thermal-analysis/
   thermal-analysis.typ        The source
+  .benou-id                   Frozen identity: type, code, year, uid
   .gitignore                  out/
   assets/                     Inputs, split by role — not by file format:
     figures/                    anything embedded (svg, pdf, png, jpg)
@@ -400,12 +398,9 @@ documents render identically on any machine with the package installed.
 `typst compile` the stacks fall back to whatever is installed (`font-mono`
 falls back to typst's embedded DejaVu Sans Mono).
 
-## Building Examples & Tests
+## Building Examples
 
 ```sh
-# End-to-end test of the CLI + provenance features (run after any change)
-tests/smoke.sh
-
 # Compile all examples into a single HTML preview page
 ./preview-all.sh
 

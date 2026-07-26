@@ -4,13 +4,14 @@
 #import "../utils/watermark.typ": draft-watermark
 #import "../utils/letterhead.typ": letterhead
 #import "../utils/versioning.typ": git-stamp, has-git, resolve-date, provenance-keywords
-#import "../utils/docid.typ": format-doc-id
+#import "../utils/docid.typ": format-doc-id, resolve-identity
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
 
 #let invoice(
-  // Document type
-  kind: "invoice",                   // "invoice" or "quote"
+  // Document type — frozen in .benou-id as "Invoice" or "Quote"; `benou retype
+  // quote` switches a document over. `kind:` is the older spelling.
+  kind: none,                        // "invoice" or "quote"
   date: auto,                        // auto → git commit date (via benou) or today
   due-date: none,                    // payment due date (invoice) or validity date (quote)
   reference: none,                   // customer PO or reference
@@ -65,8 +66,10 @@
   lang: "en",
   show-git: auto,
 
-  // Document ID
-  code: "BENOU",
+  // Document ID — frozen at creation in .benou-id (`id: toml(".benou-id")`);
+  // the loose fields below are the older spelling of the same thing.
+  id: none,
+  code: none,
   uid: none,
   year: none,
   revision: none,
@@ -75,8 +78,19 @@
 ) = {
   let date = resolve-date(date)
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
-  let is-quote = kind == "quote"
-  let the-doc-id = format-doc-id(code: code, uid: uid, year: year, date: date, doc-type: if is-quote { "Quote" } else { "Invoice" }, revision: revision)
+  // `kind` says the same thing as the frozen type in lowercase, so translate it
+  // and let resolve-identity refuse a source that contradicts the record.
+  let ident = resolve-identity(
+    id, code: code, uid: uid, year: year,
+    doc-type: if kind != none { if lower(kind) == "quote" { "Quote" } else { "Invoice" } },
+    default-type: "Invoice",
+    type-field: "kind",
+  )
+  let is-quote = ident.doc-type == "Quote"
+  let the-doc-id = format-doc-id(
+    code: ident.code, uid: ident.uid, year: ident.year, date: date,
+    doc-type: ident.doc-type, abbrev: ident.abbrev, revision: revision,
+  )
   let doc-title = if is-quote {
     if lang == "de" { "Offerte" }
     else if lang == "fr" { "Devis" }

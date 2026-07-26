@@ -3,7 +3,7 @@
 #import "../utils/colors.typ": accent-palette, set-accent, get-accent
 #import "../utils/typography.typ": font-sans
 #import "../utils/versioning.typ": git-stamp, has-git, resolve-date, provenance-keywords
-#import "../utils/docid.typ": format-doc-id
+#import "../utils/docid.typ": format-doc-id, resolve-identity
 
 #let default-logo = read("../assets/logo.pdf", encoding: none)
 #let _benou-notes = state("benou-notes", false)
@@ -20,7 +20,10 @@
   notes: false,
   lang: "en",
   show-git: auto,
-  code: "BENOU",
+  // Document ID — frozen at creation in .benou-id (`id: toml(".benou-id")`);
+  // the loose fields below are the older spelling of the same thing.
+  id: none,
+  code: none,
   uid: none,
   year: none,
   revision: none,
@@ -28,7 +31,11 @@
 ) = {
   let date = resolve-date(date)
   let show-git-stamp = if show-git == auto { has-git } else { show-git }
-  let the-doc-id = format-doc-id(code: code, uid: uid, year: year, date: date, doc-type: "Presentation", revision: revision)
+  let ident = resolve-identity(id, code: code, uid: uid, year: year, default-type: "Presentation")
+  let the-doc-id = format-doc-id(
+    code: ident.code, uid: ident.uid, year: ident.year, date: date,
+    doc-type: ident.doc-type, abbrev: ident.abbrev, revision: revision,
+  )
   let pal = accent-palette(accent)
 
   set document(

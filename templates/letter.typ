@@ -2,8 +2,7 @@
 #import "@local/benou:{{VERSION}}": *
 
 #show: letter.with(
-  uid: "{{UID}}",      // unique ID, generated once by `benou new` (never edit)
-  code: "{{CODE}}",    // ID prefix (default BENOU; set with `benou new -c CODE`)
+  id: toml(".benou-id"),  // frozen identity: type, code, year, uid
   sender-name: "{{AUTHOR}}",
   sender-address: [Street 1 \ 1000 City],
   sender-email: none,
