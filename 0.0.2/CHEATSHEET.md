@@ -267,16 +267,56 @@ Use the #icode[config.yaml] file to set thresholds.
 #warning[Something to watch out for.]
 #tip[Helpful suggestion.]
 #important[Critical information.]
-#caution[Dangerous operation.]
-#alert[Warning or limitation.]
 
 // Optional title on any of them
 #note(title: [Definition])[A titled note.]
-#alert(title: [Limitation])[A titled alert.]
+#warning(title: [Limitation])[A titled warning.]
 
 // Custom styling
 #callout([Custom content.], kind: "note", title: "Custom Title", accent: red)
+
+// Any icon in the callout label, or none at all
+#callout([Body.], kind: "note", icon: "star", title: [Highlight])
+#note(title: none)[No label at all.]
+
+// Loudest step: inverted title band (no named wrapper)
+#callout([Body.], tier: "stop", title: [Do not do this])
 ```
+
+---
+
+## Icons
+
+Monochrome glyphs from the vendored Nerd Font — no external package, no
+colour to lose on a B&W printer. All ~10 400 icons in the font are reachable
+by the name the [Nerd Fonts cheat sheet](https://www.nerdfonts.com/cheat-sheet)
+gives them, so browse there and paste what it says.
+
+```typst
+#icon("nf-cod-warning")           // any name off the cheat sheet
+#icon("cod-warning")              // the "nf-" is optional
+#icon("warning")                  // or a benou alias, table below
+#icon("check", fill: luma(120))   // any colour; default is the current ink
+#icon("git", size: 1.6em)         // relative to surrounding text
+
+#icons                            // the aliases, each an nf- name
+```
+
+To change the icon on a callout, edit the right-hand side of its alias in
+`components/icons.typ` — the codepoints live in the generated
+`data/nerd-glyphs.json`, and nothing else refers to them. Rebuild that file
+with `python3 0.0.2/data/generate-nerd-glyphs.py` after bumping the font.
+
+| Group | Aliases |
+|-------|-------|
+| Callouts | `note`, `info`, `important`, `tip`, `idea`, `warning` |
+| Status | `check`, `cross`, `pending`, `blocked`, `question`, `star`, `star-empty`, `flag`, `bullet`, `plus`, `minus` |
+| Documents | `file`, `files`, `folder`, `book`, `pdf`, `print`, `attach`, `pencil`, `quote`, `search`, `table`, `chart`, `image`, `link`, `calendar`, `clock` |
+| Contact | `mail`, `phone`, `web`, `location`, `person`, `company` |
+| Engineering | `git`, `branch`, `commit`, `tag`, `terminal`, `code`, `bug`, `package`, `database`, `cloud`, `lock`, `key`, `gear`, `shield` |
+| Business | `invoice`, `money`, `euro`, `legal`, `handshake`, `briefcase` |
+| Arrows | `arrow-right`, `arrow-left`, `arrow-up`, `arrow-down`, `chevron`, `sync`, `history`, `download`, `upload` |
+| Misc | `bell`, `eye`, `eye-off`, `heart`, `home`, `leaf` |
 
 ---
 

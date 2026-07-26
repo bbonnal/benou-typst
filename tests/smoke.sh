@@ -168,4 +168,18 @@ for f in "$ROOT"/0.0.2/examples/*.typ; do
 done
 ok "examples: all compile through the CLI"
 
+# --- icon aliases ------------------------------------------------------------
+# Every alias in components/icons.typ must still name a glyph the vendored font
+# actually has. icon() panics on a name it cannot resolve, so rendering the
+# whole set is the check — this is what catches a typo after someone swaps an
+# icon for a different nf- name off the Nerd Fonts cheat sheet.
+cat > "$WORK/icons.typ" <<'TYP'
+#import "@local/benou:0.0.2": icon, icons
+#set page(width: auto, height: auto)
+#icons.keys().map(icon).join(" ")
+TYP
+typst compile --font-path "$ROOT/fonts" "$WORK/icons.typ" "$WORK/icons.pdf" >/dev/null 2>&1 \
+  || fail "an icon alias does not resolve to a glyph in the vendored font"
+ok "icons: every alias resolves"
+
 echo "smoke: all $pass checks passed"

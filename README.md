@@ -98,7 +98,7 @@ Backward-compatible with the original `benou` template (v0.0.1) — the `benou` 
 )
 ```
 
-Also available: `short: true` (inline title, no title page or chrome), `not-for-publication`, `deprecated` / `superseded` notices, `no-disclaimer`, `illustration` (title-page image), `equation-numbering`, `heading-numbering: "1.1"` (sections are unnumbered by default), `logo` / `sub-logo`.
+Also available: `short: true` (inline title, no title page or chrome), `not-for-publication`, `deprecated` / `superseded` notices, `disclaimer: true` (opt-in notice; pass content to reword it), `illustration` (title-page image), `equation-numbering`, `heading-numbering: "1.1"` (sections are unnumbered by default), `logo` / `sub-logo`.
 
 ### Slides
 
@@ -243,11 +243,12 @@ Shared across all layouts; they pick up the layout's accent automatically.
 | Tables | `styled-table`, `kv-table`, `status-table`, `compact-table`, `wide-table` / `split-table`, `scell` |
 | Figures | `fig`, `subfig`, `fig-grid`, `side-by-side` |
 | Code | `code-block`, `icode` |
-| Callouts | `note`, `warning`, `tip`, `important`, `caution`, `alert`, `callout` |
+| Callouts | `note`, `warning`, `tip`, `important`, `callout` |
+| Icons | `icon`, `icons` |
 | Layout | `two-column`, `margin-note`, `hrule` |
 | Units | `qty`, `unit`, `num` |
 | Colors | `palette`, `palette-soft`, `plot-colors`, `accent-palette`, `status-color` |
-| Fonts | `font-sans`, `font-mono` |
+| Fonts | `font-sans`, `font-mono`, `font-icons` |
 
 Tables, figures, and code blocks with a `caption:` become numbered, referenceable figures — add a trailing label (`<tab:x>`, `<fig:x>`, `<lst:x>`) and reference with `@tab:x`. In a `fig-grid`, panels are auto-lettered (a), (b), … under one figure number, and a labelled panel referenced with `@fig:x-a` renders "Figure N(a)".
 
@@ -272,8 +273,12 @@ See the [cheatsheet](0.0.2/CHEATSHEET.md) for copy-paste syntax of every compone
     figures.typ                 Figures, subfigures, grids
     code.typ                    Code blocks and inline code
     callouts.typ                Admonition boxes
+    icons.typ                   Nerd Font icons, by cheat-sheet name
     layout.typ                  Two-column, margin notes, rules
     units.typ                   SI quantities and number formatting
+  data/
+    nerd-glyphs.json            Generated glyph name → codepoint + ink width
+    generate-nerd-glyphs.py     Rebuild it after bumping the font
   utils/
     colors.typ                  Benou palette, accent derivation, status colors
     typography.typ              Font stacks
@@ -375,7 +380,7 @@ ln -s ~/.local/share/typst/packages/local/benou/benou ~/.local/bin/benou
 LSP (completion, diagnostics, typstyle formatting), `<leader>tv` live browser
 preview with cursor sync, `<leader>tp` to pin the main file, `<leader>tc` to
 build the git-stamped PDF via the `benou` CLI, and the template
-snippets (`fig`, `grid`, `tab`, `kv`, `eq`, `note`, `alert`, …). Requires
+snippets (`fig`, `grid`, `tab`, `kv`, `eq`, `note`, `warn`, `icon`, …). Requires
 neovim ≥ 0.11.
 
 ```sh

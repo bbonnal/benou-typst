@@ -4,3 +4,12 @@
 
 #let font-sans = ("Source Sans 3",)
 #let font-mono = ("JetBrainsMono NF", "DejaVu Sans Mono")
+
+// Icon glyphs live in the private-use area of the same Nerd Font that serves
+// as the mono face, so they cost no extra dependency and no extra file. The
+// vendored copy answers to "JetBrainsMono NF" — the abbreviated family name
+// is the one typst reads, and it is the only name listed on purpose: typst
+// warns about every family in a stack it cannot find, even when an earlier
+// one already matched, and `benou release` treats a warning as a failure.
+// A fallback here would fire that warning on every hermetic build.
+#let font-icons = ("JetBrainsMono NF",)

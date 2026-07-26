@@ -1,0 +1,888 @@
+#!/usr/bin/env bash
+# nf-icons-search — find, look at, and paste the icons #icon() can draw.
+#
+# Every glyph in the vendored Nerd Font is reachable by name, which is the
+# problem: 10 000 terse names (md-alert_outline) and no way to guess which one
+# holds the picture you want. This searches them by *word* — the cheat-sheet
+# name, the benou alias, and a hand-kept list of the words people actually
+# type ("warning" for alert, "search" for magnify) — and shows the glyph next
+# to every hit, so picking one is looking, not guessing.
+#
+# FLOW: build an index from data/nerd-glyphs.json + the alias table in
+# components/icons.typ, hand it to fzf (terminal) or fuzzel (keybinding), then
+# print the picked #icon("…") call and put it on the clipboard. --sheet
+# compiles the matches into a PDF with the real library — the only way to see
+# how an icon truly prints, at the size and weight a document will use.
+#
+# The same font draws the bar, the prompt and the editor, so --glyph (ctrl-y in
+# the picker) pastes the character itself — 󰆍 — and the search becomes an icon
+# picker for the whole desktop, not just for documents.
+#
+# DEPENDENCIES
+#   python3       builds the index (stdlib only — unlike the generator in
+#                 data/, it never reads the font, just the JSON it produced)
+#   fzf           terminal picker; also does the matching for --list/--sheet
+#   fuzzel ≥1.11  desktop picker (needs --with-nth/--accept-nth)
+#   wl-copy       optional: puts the picked call on the clipboard
+#   notify-send   desktop mode only, where there is no terminal to print to
+#   typst         --sheet only
+#   zathura       --sheet only (falls back to xdg-open)
+#
+# USAGE
+#   nf-icons-search [flags] [query]        --help for the flags
+#   sway: bindsym $mod+i exec ~/.local/bin/nf-icons-search
+
+set -euo pipefail
+#  -e exit on error · -u error on unset vars · -o pipefail fail on any stage.
+
+# ---- interpreter guard ------------------------------------------------------
+if [ -z "${BASH_VERSINFO:-}" ] || [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+  echo "nf-icons-search: bash 4+ required" >&2
+  exit 1
+fi
+
+# ---- constants --------------------------------------------------------------
+APP_NAME="Nerd Font Icons"
+NOTIFY_TIMEOUT=4000
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+ROOT="$(cd "$(dirname "$SELF")" && pwd)"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nf-icons-search"
+NAME_WIDTH=40          # names pad to this; the ~1% longer ones just run over
+SHEET_MAX=900          # icons per contact sheet (~11 A4 pages) — capped loudly
+CHEAT_SHEET="https://www.nerdfonts.com/cheat-sheet"
+
+GUI=0                  # 1 once the outcome has to be a notification
+MODE=""
+FORM=call              # what a pick turns into: call | name | glyph
+ALIASES_ONLY=0
+QUERY=""
+DETAIL_LINE=""
+INDEX=""               # set by build_index
+TMP_LAST=""            # set by new_tmp
+
+# ---- helpers ----------------------------------------------------------------
+log() { printf '%s\n' "nf-icons-search: $*" >&2; }
+
+# Silent unless we are the desktop picker: a keybinding has no terminal, so
+# there the notification *is* the output. In a terminal it would be noise.
+notify() {
+  [ "$GUI" = 1 ] || return 0
+  command -v notify-send >/dev/null 2>&1 || return 0
+  notify-send -t "$NOTIFY_TIMEOUT" -a "$APP_NAME" -- "$1" "${2:-}" || true
+}
+die()  { log "$1"; notify "$APP_NAME" "$1"; exit "${2:-1}"; }
+need() { command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"; }
+
+# Newest version directory shipped in the package (0.0.1, 0.0.2, …), the rule
+# the benou CLI uses — the icons live with the library, not with this script.
+latest_version() {
+  local v
+  v=$(find "$ROOT" -maxdepth 1 -type d -name '[0-9]*.[0-9]*.[0-9]*' -printf '%f\n' | sort -V | tail -1)
+  [ -n "$v" ] || die "no version directory found in $ROOT"
+  printf '%s\n' "$v"
+}
+
+# ---- cleanup trap -----------------------------------------------------------
+# Registered before anything creates state; EXIT also fires on a set -e abort,
+# and the signal trap exits so the EXIT trap still runs.
+TMPFILES=()
+cleanup() {
+  local f
+  for f in "${TMPFILES[@]:-}"; do [ -n "$f" ] && [ -e "$f" ] && rm -f "$f"; done
+  return 0
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+
+# Sets TMP_LAST rather than printing it: $(new_tmp) would register the file in
+# a subshell's copy of TMPFILES and leak it past the trap.
+new_tmp() {
+  TMP_LAST=$(mktemp "${TMPDIR:-/tmp}/nf-icons.XXXXXX") || die "cannot create a temp file"
+  TMPFILES+=("$TMP_LAST")
+}
+
+usage() {
+  cat <<EOF
+nf-icons-search — find the icons #icon() can draw, by word.
+
+  nf-icons-search [flags] [query …]
+
+Pick one and the call — #icon("nf-md-alert_outline") — goes to stdout and to
+the clipboard. A query is matched against the cheat-sheet name, the benou
+alias, and the plainer words for the same idea: "warning" finds md-alert,
+"search" finds md-magnify, "settings" finds md-cog. Several words all have to
+match, in any order ("outline arrow left").
+
+  -t, --fzf        terminal picker (default when there is a terminal)
+  -f, --fuzzel     desktop picker (default without one, i.e. from a keybinding)
+  -l, --list       print the matches, no picker
+  -a, --aliases    only the icons with a benou alias — the house set
+  -s, --sheet      compile the matches into a PDF and open it
+  -g, --glyph      emit the character itself — for anywhere that is not Typst
+  -n, --name       emit the bare glyph name instead of the #icon(…) call
+  -h, --help       this
+
+In the terminal picker: enter copies the Typst call, ctrl-y copies the glyph
+itself, tab marks several, ctrl-s builds a PDF sheet of what is on screen,
+ctrl-/ hides the preview.
+
+--glyph is the form for the rest of the machine — a waybar label, a shell
+prompt, a sway config, a commit message — anything rendered in the same Nerd
+Font, which is the one condition: pasted somewhere without it, the character
+shows as a blank box. Several marked icons are copied as one string (󰊢󰄬),
+since a newline is wrong in every one of those places. The desktop picker
+cannot report a modifier, so give the keybinding the flag:
+
+  sway: bindsym \$mod+Shift+i exec ~/.local/bin/nf-icons-search --glyph
+
+The names are the ones published at
+$CHEAT_SHEET (the "nf-" prefix is optional
+in #icon()). The word list that maps everyday words onto them is the SYNONYMS
+table in this script — if you searched for something and it was not found,
+that table is the place to add it.
+EOF
+}
+
+# ---- the index --------------------------------------------------------------
+# One line per glyph, tab separated:
+#   1 display   glyph + padded name + aliases + search words  (what you see;
+#               also the only field either picker matches against)
+#   2 name      the canonical nf-… name — what the pickers return
+#   3 codepoint hex, for the preview
+#   4 width     ink width in 1/1000 em, for the preview
+#   5 set       human name of the icon set, for the preview
+#   6 glyph     the character on its own — what --glyph emits
+#   7 aliases   space separated benou aliases — empty for most glyphs
+#
+# Fields 3-7 sit *after* the name because the pickers only ever look at field
+# 1: extra columns can carry data for the preview pane without a codepoint's
+# stray hex digits polluting a search. The one field that can be empty is
+# last, because `read` with IFS=tab folds a run of tabs into one delimiter and
+# an empty column in the middle would shift every column after it.
+build_index() {
+  local version glyphs icons_typ
+  version=$(latest_version)
+  glyphs="$ROOT/$version/data/nerd-glyphs.json"
+  icons_typ="$ROOT/$version/components/icons.typ"
+  [ -f "$glyphs" ] || die "glyph map not found: $glyphs (rebuild it with $version/data/generate-nerd-glyphs.py)"
+  [ -f "$icons_typ" ] || die "icon table not found: $icons_typ"
+
+  new_tmp
+  INDEX="$TMP_LAST"
+  python3 - "$glyphs" "$icons_typ" "$NAME_WIDTH" > "$INDEX" <<'PY'
+import json
+import re
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")          # survive LC_ALL=C
+glyphs_path, icons_path, name_width = sys.argv[1], sys.argv[2], int(sys.argv[3])
+
+# Icon-set prefixes, spelled out for the preview pane only. Not searchable:
+# the prefix already heads every name in its set, so "md-" filters them, and
+# 6 880 rows all answering to "material" would drown a search.
+SETS = {
+    "md": "Material Design", "fa": "Font Awesome", "cod": "Codicons (VS Code)",
+    "oct": "Octicons (GitHub)", "dev": "Devicons", "seti": "Seti (file types)",
+    "weather": "Weather", "fae": "Font Awesome Extension", "linux": "Linux logos",
+    "pl": "Powerline", "ple": "Powerline Extra", "pom": "Pomicons",
+    "custom": "Custom", "extra": "Extra", "iec": "IEC power symbols",
+    "indent": "Indentation", "indentation": "Indentation",
+}
+
+# The word you type -> the word Nerd Fonts used instead. Keyed on a *token* of
+# the glyph name (names split on - and _), or on two adjacent tokens joined by
+# "_" when a single one would be ambiguous: "balance" alone would hand every
+# white_balance_* icon the word "legal", so the key is "scale_balance". Either
+# way a key costs one dict lookup per token, however long this table grows.
+#
+# Only words that are NOT already in the name earn a place here: the name is
+# searched anyway, so "md-magnify" needs "search find", not "magnify". This is
+# the table to extend — one entry makes a whole family of icons findable by a
+# word a person would actually reach for.
+SYNONYMS = {
+    # status, safety, feedback
+    "alert": "warning warn caution hazard",
+    "information": "info",
+    "check": "ok yes done tick success valid passed",
+    "close": "x cancel dismiss reject no",
+    "cancel": "blocked forbidden denied",
+    "help": "question support faq unknown",
+    "bug": "issue defect fault debug problem",
+    "exclamation": "warning important urgent",
+    "octagon": "stop severe",
+    "sand": "hourglass wait loading pending",
+    "timer": "countdown stopwatch wait",
+    "progress": "status busy working",
+    "shield": "security protection safe compliance",
+    "lock": "secure private password encrypted confidential",
+    "key": "password credential secret token licence",
+    "fingerprint": "biometric identity authentication",
+    "eye": "view visible preview show watch",
+    "alarm": "siren emergency",
+    "extinguisher": "safety emergency",
+    "radioactive": "nuclear radiation",
+    "biohazard": "biological contamination",
+    "skull": "death fatal poison toxic",
+    "verified": "validated approved certified",
+
+    # documents
+    "file": "document paper page",
+    "document": "doc paper page",
+    "pdf": "acrobat",
+    "excel": "spreadsheet xlsx sheet",
+    "word": "docx",
+    "book": "manual guide handbook reference read",
+    "library": "books archive collection",
+    "bookmark": "saved favourite marker",
+    "newspaper": "news press article",
+    "clipboard": "notes copied",
+    "receipt": "invoice bill",
+    "signature": "sign autograph signed",
+    "stamp": "seal approved official",
+    "certificate": "diploma award attestation credential",
+    "folder": "directory dir",
+    "archive": "zip backup",
+    "paperclip": "attach attachment enclosure",
+    "quote": "citation blockquote quotation",
+    "text": "type font wording",
+    "pencil": "edit write modify amend",
+    "eraser": "erase clean",
+    "printer": "print hardcopy",
+    "scanner": "scan digitise digitize",
+    "qrcode": "scan code label",
+    "translate": "language localisation i18n",
+    "magnify": "search find lookup zoom",
+    "bulleted": "list items points",
+    "numbered": "list ordered enumerate",
+    "align": "justify alignment",
+    "indent": "tab margin",
+    "bold": "strong heavy",
+    "italic": "emphasis oblique",
+
+    # people, business, money
+    "account": "user person profile avatar member client",
+    "group": "team staff people crowd",
+    "human": "person people accessibility body",
+    "wheelchair": "accessibility disabled access",
+    "baby": "child infant kid",
+    "handshake": "deal agreement partnership contract",
+    "office": "company firm corporate business",
+    "building": "premises site",
+    "city": "urban town municipal",
+    "domain": "company website organisation",
+    "briefcase": "business work portfolio job",
+    "bank": "finance banking",
+    "currency": "money price cost fee rate",
+    "cash": "money banknote payment",
+    "credit": "card payment pay",
+    "wallet": "money budget expenses",
+    "cart": "shop buy purchase order",
+    "basket": "shop buy purchase",
+    "store": "shop retail outlet",
+    "ticket": "pass voucher entry",
+    "gift": "present bonus reward",
+    "percent": "percentage rate share",
+    "calculator": "compute arithmetic maths",
+    "sigma": "sum total maths",
+    "chart": "graph plot statistics analytics trend",
+    "poll": "survey vote results",
+    "table": "spreadsheet matrix rows",
+    "gavel": "legal law court judge",
+    "trophy": "win prize achievement best",
+    "medal": "award prize honour",
+    "crosshairs": "target aim goal objective focus",
+    "flag": "milestone marker country report",
+    "school": "education university academic student learn training",
+    "scale_balance": "legal law justice fair compliance",
+    "graduate": "education university degree student",
+    "clipboard_check": "checklist todo task approved",
+    "checks": "checklist todo task",
+    "note": "memo annotation remark",
+
+    # engineering, measurement, science
+    "cog": "gear settings preferences configuration options mechanical",
+    "tune": "settings adjust equaliser",
+    "wrench": "tool spanner repair maintenance fix",
+    "hammer": "tool build",
+    "screwdriver": "tool assembly",
+    "tools": "toolbox workshop maintenance",
+    "ruler": "measure dimension length size",
+    "protractor": "angle geometry drawing",
+    "vector": "cad drawing geometry",
+    "flask": "lab laboratory chemistry experiment",
+    "beaker": "lab laboratory chemistry",
+    "atom": "physics nuclear science",
+    "molecule": "chemistry compound",
+    "thermometer": "temperature thermal heat degrees celsius",
+    "gauge": "meter dial pressure reading",
+    "speedometer": "speed performance dashboard rate",
+    "weight": "mass kilogram load",
+    "scale": "weigh mass",
+    "meter": "reading measurement counter",
+    "tower": "pylon grid electricity transmission",
+    "flash": "power energy electric lightning fast",
+    "power": "energy electric supply",
+    "plug": "socket outlet mains connector",
+    "battery": "charge accumulator storage",
+    "solar": "photovoltaic renewable panel",
+    "fuel": "petrol diesel gas tank",
+    "valve": "pipe plumbing hydraulic process",
+    "pump": "hydraulic pressure",
+    "fan": "ventilation cooling hvac airflow",
+    "radiator": "heating hvac warm",
+    "pipe": "plumbing conduit duct",
+    "crane": "construction site lifting",
+    "excavator": "construction digger earthworks",
+    "wall": "masonry partition",
+    "door": "entrance exit access",
+    "stairs": "steps staircase access",
+    "elevator": "lift access",
+    "window": "glazing opening facade",
+    "factory": "industry plant manufacturing production",
+    "recycle": "circular reuse sustainable eco",
+    "leaf": "eco green nature environment plant",
+    "water": "liquid drop hydro humidity",
+    "fire": "flame burn heat urgent",
+    "snowflake": "cold winter freeze frost",
+    "sunny": "sun daylight clear day",
+    "night": "moon dark evening",
+    "magnet": "magnetic field",
+    "anchor": "mooring fixed",
+    "satellite": "orbit space gnss",
+    "antenna": "aerial mast",
+    "signal": "reception strength bars",
+    "broadcast": "transmit",
+    "rocket": "launch deploy ship release",
+    "cube": "3d block volume",
+    "layers": "stack levels overlay",
+    "square": "box rectangle shape",
+    "triangle": "shape",
+    "hard_hat": "helmet safety ppe site worker",
+    "traffic_cone": "construction works site",
+    "bulldozer": "construction earthworks plant",
+    "forklift": "warehouse logistics lifting",
+    "floor_plan": "blueprint layout drawing",
+    "engine": "motor machine",
+    "turbine": "generator rotor",
+    "wind": "turbine airflow",
+    "sensor": "detector probe measurement",
+    "resistor": "electronics circuit component",
+    "capacitor": "electronics circuit component",
+    "led": "lamp light indicator",
+    "lamp": "light luminaire",
+    "current": "amps electrical",
+    "wave": "signal waveform oscillation",
+    "function": "formula equation maths",
+    "matrix": "array maths",
+    "angle": "geometry degrees corner",
+    "cylinder": "tank vessel",
+    "tank": "vessel reservoir storage",
+    "screw": "fastener bolt",
+    "test_tube": "lab laboratory sample",
+    "eye_off": "hidden invisible hide",
+    "lock_open": "unlocked",
+    "air_conditioner": "hvac climate cooling",
+
+    # computing
+    "console": "terminal shell prompt cli command",
+    "code": "source programming develop syntax",
+    "braces": "json syntax",
+    "xml": "markup html tags",
+    "database": "db sql storage data",
+    "server": "host backend rack datacentre",
+    "cloud": "saas remote hosting",
+    "api": "endpoint integration rest",
+    "webhook": "integration callback",
+    "docker": "container devops",
+    "git": "vcs version repository",
+    "branch": "fork",
+    "commit": "revision changeset",
+    "merge": "combine integrate",
+    "monitor": "screen display desktop",
+    "laptop": "computer notebook pc",
+    "cellphone": "mobile phone smartphone",
+    "tablet": "slate",
+    "usb": "port stick drive",
+    "harddisk": "disk drive storage hdd ssd",
+    "memory": "ram module",
+    "chip": "cpu processor silicon hardware",
+    "robot": "ai bot automation",
+    "brain": "ai neural intelligence think",
+    "wifi": "wireless network",
+    "lan": "network wired connection",
+    "ethernet": "network cable wired",
+    "bluetooth": "wireless pairing",
+    "keyboard": "typing keys input",
+    "mouse": "pointer click input",
+    "puzzle": "plugin extension addon module",
+    "package": "box parcel module dependency library",
+
+    # actions, navigation, media
+    "copy": "duplicate clone",
+    "paste": "insert",
+    "cut": "scissors",
+    "delete": "remove erase discard",
+    "trash": "bin rubbish garbage delete",
+    "plus": "add new create",
+    "minus": "remove subtract",
+    "refresh": "reload retry again",
+    "sync": "synchronise update mirror",
+    "autorenew": "refresh loop repeat",
+    "undo": "back revert",
+    "redo": "forward again",
+    "history": "past versions changelog log",
+    "restore": "revert recover rollback",
+    "compare": "diff difference versus",
+    "filter": "refine narrow funnel",
+    "sort": "order arrange rank",
+    "swap": "exchange switch transfer",
+    "share": "distribute publish",
+    "send": "submit deliver post",
+    "download": "import fetch get",
+    "upload": "export push",
+    "link": "url hyperlink chain reference",
+    "launch": "open external popout",
+    "menu": "hamburger navigation nav",
+    "dots": "more overflow ellipsis menu",
+    "chevron": "arrow next expand",
+    "arrow": "direction pointer",
+    "home": "start dashboard main house",
+    "calendar": "date schedule agenda deadline",
+    "clock": "time hour when",
+    "bell": "notification reminder",
+    "comment": "remark note feedback annotation",
+    "chat": "message conversation talk",
+    "forum": "discussion thread board",
+    "email": "mail envelope inbox message",
+    "phone": "call telephone ring",
+    "marker": "location pin place address gps",
+    "map": "geography atlas plan area",
+    "compass": "navigation bearing orientation direction",
+    "route": "path itinerary way",
+    "earth": "world global international globe",
+    "web": "internet online website www",
+    "star": "favourite rating important",
+    "heart": "like love favourite",
+    "lightbulb": "idea tip hint insight suggestion",
+    "image": "picture photo figure graphic",
+    "camera": "photo capture shoot",
+    "video": "film record footage",
+    "movie": "film cinema video",
+    "music": "audio song sound tune",
+    "speaker": "audio sound volume loud",
+    "microphone": "mic voice record audio",
+    "headphones": "audio listen",
+    "palette": "colour color theme design art",
+    "brush": "paint draw art",
+    "crop": "trim resize",
+    "food": "eat meal restaurant",
+    "coffee": "cup drink break",
+    "hospital": "health clinic medical",
+    "pill": "medicine drug pharmacy",
+    "dog": "animal pet",
+    "paw": "animal pet",
+    "flower": "plant nature bloom",
+    "tree": "nature forest wood",
+    "sprout": "growth seedling plant",
+    "dumbbell": "fitness gym exercise sport",
+    "gamepad": "game gaming controller play",
+    "dice": "random game chance",
+    "car": "vehicle auto drive",
+    "truck": "delivery shipping freight logistics lorry",
+    "train": "rail transport",
+    "airplane": "flight travel plane air",
+    "bike": "bicycle cycling",
+    "ferry": "boat ship marine sea",
+}
+
+with open(glyphs_path, encoding="utf-8") as fh:
+    glyphs = json.load(fh)
+
+# The alias table in components/icons.typ is the house set: read it rather
+# than copy it, so the two cannot drift. Order is kept — it is grouped by
+# purpose (callouts, status, documents, …), and that grouping makes a far
+# better opening screen than 10 000 alphabetical rows.
+with open(icons_path, encoding="utf-8") as fh:
+    src = fh.read()
+block = re.search(r"#let icons = \((.*?)\n\)", src, re.S)
+alias_of = {}                                     # glyph key -> [alias, …]
+order = []                                        # glyph keys, house set first
+if block:
+    for alias, target in re.findall(r'"([^"]+)"\s*:\s*"([^"]+)"', block.group(1)):
+        key = target[3:] if target.startswith("nf-") else target
+        if key not in glyphs:
+            continue                              # a stale alias: skip, don't lie
+        if key not in alias_of:
+            alias_of[key] = []
+            order.append(key)
+        alias_of[key].append(alias)
+order += sorted(k for k in glyphs if k not in alias_of)
+
+
+def words(key, aliases):
+    """Search words for one glyph, minus anything the name already says."""
+    tokens = [t for t in re.split(r"[-_.]+", key) if t]
+    pairs = ["%s_%s" % (a, b) for a, b in zip(tokens, tokens[1:])]
+    seen = set(tokens) | set(aliases)
+    out = []
+    for token in tokens + pairs:
+        for word in SYNONYMS.get(token, "").split():
+            if word in seen or word in key:
+                continue
+            seen.add(word)
+            out.append(word)
+    return out
+
+
+for key in order:
+    code, width = glyphs[key]
+    aliases = alias_of.get(key, [])
+    name = "nf-" + key
+    # Every searchable word is preceded by a space on purpose: fzf pays a
+    # boundary bonus for whitespace that it does not pay for a bracket, so
+    # "[warning]" would quietly rank the house set *below* the icons that only
+    # matched by synonym. "=" marks the aliases without touching the words.
+    parts = ["="] + aliases if aliases else []
+    extra = words(key, aliases)
+    if extra:
+        parts += (["·"] if aliases else []) + extra
+    label = " ".join(parts)
+    # Two spaces after the glyph: enough that ink hanging past the advance
+    # (the whole reason icons.typ carries widths) cannot touch the name.
+    display = "%s  %-*s %s" % (chr(code), name_width, name, label)
+    print("\t".join([
+        display.rstrip(),
+        name,
+        "U+%04X" % code,
+        str(width),
+        SETS.get(key.split("-")[0], "Misc"),
+        chr(code),                                # again, alone: a column the
+                                                  # consumers can cut, where
+                                                  # the display's copy is glued
+                                                  # to the name
+        " ".join(aliases),
+    ]))
+PY
+  [ -s "$INDEX" ] || die "the index came out empty — is $ROOT a benou checkout?"
+  if [ "$ALIASES_ONLY" = 1 ]; then
+    awk -F'\t' '$7 != ""' "$INDEX" > "$INDEX.a" && mv -f "$INDEX.a" "$INDEX"
+  fi
+}
+
+# The pickers hand back names — only the index knows which character each name
+# draws, and it is still on disk when emit() runs (the trap owns it until exit).
+glyph_of() {
+  awk -F'\t' -v n="$1" '$2 == n { print $6; exit }' "$INDEX"
+}
+
+# Matching for --list and --sheet. fzf --filter is the same matcher the picker
+# uses, so a sheet holds exactly what the picker showed; fzf's own config is
+# neutralised so the result depends on the query alone. Without fzf, fall back
+# to every-word-must-appear on the display column.
+filter_index() {
+  local query="$1"
+  if [ -z "$query" ]; then cat; return 0; fi
+  if command -v fzf >/dev/null 2>&1; then
+    FZF_DEFAULT_OPTS= fzf --delimiter=$'\t' --with-nth=1 --tiebreak=index --filter="$query" || true
+  else
+    awk -F'\t' -v q="$query" 'BEGIN { n = split(tolower(q), w, /[ \t]+/) }
+      { hay = tolower($1); for (i = 1; i <= n; i++) if (index(hay, w[i]) == 0) next; print }'
+  fi
+}
+
+# ---- output -----------------------------------------------------------------
+# stdout so `x=$(nf-icons-search)` works; clipboard because that is what a
+# picker is for. --name gives the bare name, for scripts and for editing a new
+# alias into components/icons.typ; --glyph the character, for every config file
+# and prompt that is not a Typst document.
+emit() {
+  local snippets=() name glyph joined
+  for name in "$@"; do
+    case "$FORM" in
+      name)  snippets+=("$name") ;;
+      glyph) glyph=$(glyph_of "$name")
+             [ -n "$glyph" ] || die "no glyph for $name — is the index stale?"
+             snippets+=("$glyph") ;;
+      *)     snippets+=("#icon(\"$name\")") ;;
+    esac
+  done
+  [ "${#snippets[@]}" -gt 0 ] || return 0
+  # One per line — except glyphs, which join into one string: a newline is
+  # wrong in a bar label, a prompt or a config value, the only places a bare
+  # glyph goes. (--list --glyph still gives one per line: that is a listing,
+  # not a paste.) stdout and the clipboard get the same bytes either way.
+  if [ "$FORM" = glyph ]; then
+    joined=$(printf '%s' "${snippets[@]}")
+  else
+    joined=$(printf '%s\n' "${snippets[@]}")      # trailing newline dropped
+  fi
+  printf '%s\n' "$joined"
+  if [ -n "${WAYLAND_DISPLAY:-}" ] && command -v wl-copy >/dev/null 2>&1; then
+    printf '%s' "$joined" | wl-copy 2>/dev/null || true
+    log "clipboard: $joined"
+    notify "$joined" "on the clipboard"
+  else
+    notify "$joined" "no clipboard here — written to stdout"
+  fi
+}
+
+# ---- the preview pane -------------------------------------------------------
+# fzf calls this back with one whole index line, so it needs no index of its
+# own and stays instant while you type.
+cmd_detail() {
+  local display name code width set_name glyph aliases dim reset alias
+  IFS=$'\t' read -r display name code width set_name glyph aliases <<<"$1"
+  [ -n "${name:-}" ] || return 0
+  dim=$'\033[2m'; reset=$'\033[0m'
+
+  printf '\n  %s   %s\n\n' "$glyph" "$name"
+  # The two rows a key copies, named for what they hold rather than for what
+  # you will do with it — which of them you get is the whole point of ctrl-y.
+  printf '  %stypst%s      #icon("%s")\n' "$dim" "$reset" "$name"
+  for alias in ${aliases:-}; do
+    printf '  %salias%s      #icon("%s")\n' "$dim" "$reset" "$alias"
+  done
+  printf '  %sglyph%s      %s\n' "$dim" "$reset" "$glyph"
+  printf '  %sset%s        %s\n' "$dim" "$reset" "$set_name"
+  printf '  %scodepoint%s  %s\n' "$dim" "$reset" "$code"
+  printf '  %sink width%s  %d.%03d em\n' "$dim" "$reset" "$((width / 1000))" "$((width % 1000))"
+  printf '\n  %sin a line of text%s\n' "$dim" "$reset"
+  printf '    kern %s tight — icon() boxes the\n' "$glyph"
+  printf '    glyph to the width above so it\n'
+  printf '    cannot overprint the next word.\n'
+  # Two short lines, not one long one: the preview pane is 48% of the terminal
+  # and wraps.
+  printf '\n  %senter copy typst · ctrl-y copy glyph%s\n' "$dim" "$reset"
+  printf '  %stab mark several · ctrl-s PDF sheet%s\n' "$dim" "$reset"
+}
+
+# ---- pickers ----------------------------------------------------------------
+# Prints the key that accepted on the first line, then one name per line: which
+# key was pressed decides the form, and pick_fzf runs in a command substitution
+# where an assignment to FORM would die with the subshell.
+pick_fzf() {
+  local chosen self_q sheet_bind lines=()
+  self_q=$(printf '%q' "$SELF")
+  sheet_bind="ctrl-s:execute($self_q --sheet"
+  if [ "$ALIASES_ONLY" = 1 ]; then sheet_bind="$sheet_bind --aliases"; fi
+  sheet_bind="$sheet_bind -- {q})"
+  # --with-nth=1 hides the data columns *and* keeps them out of the match, so
+  # only the glyph line is searched. fzf prints whole lines back, hence cut.
+  #
+  # --tiebreak=index is what makes the house set win: a query like "warning"
+  # scores the same against every icon that carries that word, and index order
+  # puts the aliased ones — components/icons.typ's own order — first. Anything
+  # else (length, begin) hands the top row to whichever unrelated icon happens
+  # to have the shortest name.
+  chosen=$(fzf --delimiter=$'\t' \
+               --with-nth=1 \
+               --query="$QUERY" \
+               --multi \
+               --height=100% \
+               --layout=reverse \
+               --info=inline \
+               --tiebreak=index \
+               --prompt='icon ❯ ' \
+               --header='enter copy typst · ctrl-y copy glyph · tab mark · ctrl-s PDF · ctrl-/ preview' \
+               --preview="$self_q --detail {}" \
+               --preview-window='right,48%,border-left,wrap' \
+               --bind='ctrl-/:toggle-preview' \
+               --bind="$sheet_bind" \
+               --expect=ctrl-y \
+               < "$INDEX") || return 1
+  # --expect already wrote the key (an empty line for a plain enter) as line 1;
+  # split it off in the shell rather than with head/tail, whose early exit would
+  # SIGPIPE the writer and, under pipefail, look exactly like a cancellation.
+  mapfile -t lines <<<"$chosen"
+  printf '%s\n' "${lines[0]}"
+  printf '%s\n' "${lines[@]:1}" | cut -f2
+}
+
+# Checked here and not in pick_fuzzel: pick_fuzzel runs inside a command
+# substitution, and a die() in there would exit only that subshell — the caller
+# would read the non-zero status as "the user pressed Escape" and exit 0,
+# swallowing the message whole.
+require_fuzzel() {
+  local help
+  need fuzzel
+  help=$(fuzzel --help 2>&1 || true)              # a pipe here would SIGPIPE fuzzel
+  case "$help" in
+    *--accept-nth*) return 0 ;;
+    *) die "this fuzzel is too old: --accept-nth arrived in 1.11" ;;
+  esac
+}
+
+pick_fuzzel() {
+  local args=()
+  # Only the display column reaches fuzzel: the preview's data columns would
+  # otherwise be matched too, and a codepoint's hex digits make a mess of a
+  # fuzzy search.
+  args=(--dmenu --with-nth=1 --accept-nth=2
+        --prompt='icon  ' --lines=22 --width=68 --counter)
+  if [ -n "$QUERY" ]; then args+=(--search="$QUERY"); fi
+  # Process substitution, not a pipe: were cut ever to take a SIGPIPE, pipefail
+  # would make this function fail even though fuzzel returned a chosen icon,
+  # and the caller reads any failure as "the user pressed Escape".
+  fuzzel "${args[@]}" < <(cut -f1,2 "$INDEX")
+}
+
+# ---- the contact sheet ------------------------------------------------------
+# Names and glyphs in a terminal tell you what an icon is called, not what it
+# looks like on paper at 8 pt beside Source Sans. This builds that page with
+# the library itself — same icon(), same font, same box.
+cmd_sheet() {
+  local rows count typ pdf tmp_pdf viewer version out query_safe v
+  need typst
+  version=$(latest_version)
+  build_index
+  new_tmp
+  rows="$TMP_LAST"
+  filter_index "$QUERY" < "$INDEX" > "$rows"
+  count=$(wc -l < "$rows")
+  [ "$count" -gt 0 ] || die "no icon matches${QUERY:+ \"$QUERY\"}"
+  if [ "$count" -gt "$SHEET_MAX" ]; then
+    log "$count matches — sheeting the first $SHEET_MAX (narrow the query for the rest)"
+    new_tmp
+    head -n "$SHEET_MAX" "$rows" > "$TMP_LAST"
+    rows="$TMP_LAST"
+    count="$SHEET_MAX"
+  fi
+
+  # Typst strings, not markup: a query is arbitrary text, and " or \ in it
+  # would end the string early. Nothing else in a query needs escaping.
+  query_safe="${QUERY//[\"\\]/}"
+
+  new_tmp
+  typ="$TMP_LAST"
+  {
+    # --root / keeps this independent of where the package is checked out:
+    # the sheet imports the very icons.typ that documents import.
+    printf '#import "%s/%s/components/icons.typ": icon\n' "$ROOT" "$version"
+    printf '#import "%s/%s/utils/typography.typ": font-sans, font-mono\n\n' "$ROOT" "$version"
+    cat <<'TYP'
+#set page(
+  paper: "a4",
+  margin: (x: 1.2cm, top: 1.3cm, bottom: 1.1cm),
+  numbering: "1 / 1",
+)
+#set text(font: font-sans, size: 8pt)
+
+#let entry(name, alias) = box(width: 100%)[
+  #icon(name, size: 1.5em)#h(5pt)#text(font: font-mono, size: 5.5pt, name)#if alias != "" [ #text(size: 5.5pt, fill: luma(45%))[· #alias]]
+]
+
+TYP
+    printf '#text(size: 9pt, weight: "bold")[nerd font icons]\n'
+    printf '#h(6pt) #text(size: 7pt, fill: luma(40%%))[%d shown' "$count"
+    if [ -n "$query_safe" ]; then printf ' for #raw("%s")' "$query_safe"; fi
+    printf ' · #raw("#icon(\\"name\\")") draws any of them]\n'
+    printf '#v(7pt)\n\n'
+    printf '#grid(\n  columns: (1fr,) * 3,\n  column-gutter: 10pt,\n  row-gutter: 6pt,\n'
+    awk -F'\t' '{ gsub(/"/, "", $2); gsub(/"/, "", $7); printf("  entry(\"%s\", \"%s\"),\n", $2, $7) }' "$rows"
+    printf ')\n'
+  } > "$typ"
+
+  mkdir -p "$CACHE" || die "cannot create $CACHE"
+  pdf="$CACHE/sheet.pdf"
+  tmp_pdf="$CACHE/.sheet.$$.pdf"
+  log "compiling $count icons…"
+  notify "Building sheet" "$count icons"
+  if ! out=$(typst compile --root / --font-path "$ROOT/fonts" "$typ" "$tmp_pdf" 2>&1); then
+    rm -f "$tmp_pdf"
+    die "typst failed: $out"
+  fi
+  mv -f "$tmp_pdf" "$pdf"                          # atomic: never a half PDF
+  log "$pdf"
+
+  viewer=""
+  for v in zathura xdg-open; do
+    if command -v "$v" >/dev/null 2>&1; then viewer="$v"; break; fi
+  done
+  if [ -z "$viewer" ]; then
+    notify "Sheet ready" "$pdf"
+    return 0
+  fi
+  # Detached, so neither the picker nor the keybinding waits on the viewer.
+  if command -v systemd-run >/dev/null 2>&1; then
+    systemd-run --user --scope --quiet -- "$viewer" "$pdf" >/dev/null 2>&1 &
+  else
+    setsid -f "$viewer" "$pdf" >/dev/null 2>&1 || true
+  fi
+  notify "Sheet ready" "$count icons"
+}
+
+# ---- modes ------------------------------------------------------------------
+cmd_list() {
+  local column
+  case "$FORM" in
+    name)  column=2 ;;
+    glyph) column=6 ;;
+    *)     column=1 ;;
+  esac
+  build_index
+  filter_index "$QUERY" < "$INDEX" | cut -f"$column"
+}
+
+cmd_pick() {
+  local names=() lines=() picked
+  if [ "$MODE" = fuzzel ]; then require_fuzzel; else need fzf; fi
+  build_index
+  if [ "$MODE" = fuzzel ]; then
+    # No key line: fuzzel cannot say which key accepted, so a keybinding that
+    # wants glyphs passes --glyph (see --help).
+    picked=$(pick_fuzzel) || { log "cancelled"; exit 0; }
+    mapfile -t names <<<"$picked"
+  else
+    picked=$(pick_fzf) || { log "cancelled"; exit 0; }
+    mapfile -t lines <<<"$picked"
+    if [ "${lines[0]:-}" = ctrl-y ]; then FORM=glyph; fi
+    names=("${lines[@]:1}")
+  fi
+  [ "${#names[@]}" -gt 0 ] && [ -n "${names[0]}" ] || { log "cancelled"; exit 0; }
+  emit "${names[@]}"
+}
+
+parse_args() {
+  local a
+  while [ $# -gt 0 ]; do
+    a="$1"
+    case "$a" in
+      -h|--help)    usage; exit 0 ;;
+      -f|--fuzzel)  MODE=fuzzel ;;
+      -t|--fzf)     MODE=fzf ;;
+      -l|--list)    MODE=list ;;
+      -s|--sheet)   MODE=sheet ;;
+      -a|--aliases) ALIASES_ONLY=1 ;;
+      -g|--glyph)   FORM=glyph ;;
+      -n|--name)    FORM=name ;;
+      --detail)     MODE=detail; shift; DETAIL_LINE="${1:-}" ;;
+      --)           shift
+                    if [ $# -gt 0 ]; then QUERY="${QUERY:+$QUERY }$*"; fi
+                    break ;;
+      -?*)          die "unknown flag: $a — try --help" ;;
+      *)            QUERY="${QUERY:+$QUERY }$a" ;;
+    esac
+    shift || true
+  done
+  return 0
+}
+
+main() {
+  parse_args "$@"
+
+  # No terminal means a keybinding launched us, and a keybinding cannot show
+  # stdout — so: the desktop picker, and outcomes as notifications.
+  if [ -z "$MODE" ]; then
+    if [ -t 1 ] || [ -t 2 ]; then MODE=fzf; else MODE=fuzzel; fi
+  fi
+  if [ "$MODE" = fuzzel ]; then GUI=1; fi
+
+  case "$MODE" in
+    detail) cmd_detail "$DETAIL_LINE" ;;
+    list)   need python3; cmd_list ;;
+    sheet)  need python3; cmd_sheet ;;
+    *)      need python3; cmd_pick ;;
+  esac
+}
+
+main "$@"

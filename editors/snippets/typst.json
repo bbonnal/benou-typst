@@ -77,12 +77,19 @@
       "$0"
     ]
   },
-  "Alert callout": {
-    "prefix": "alert",
+  "Warning callout": {
+    "prefix": "warn",
     "description": "Callout for warnings and limitations",
     "body": [
-      "#alert(title: [${1:Limitation}])[${2:Body.}]",
+      "#warning(title: [${1:Limitation}])[${2:Body.}]",
       "$0"
+    ]
+  },
+  "Icon": {
+    "prefix": "icon",
+    "description": "Monochrome icon glyph (see components/icons.typ for names)",
+    "body": [
+      "#icon(\"${1|check,cross,pending,warning,note,tip,star,flag,file,folder,link,calendar,clock,person,company,mail,phone,web,location,git,branch,commit,tag,terminal,code,bug,package,lock,key,gear,invoice,money,legal|}\")$0"
     ]
   },
   "Code listing (captioned)": {

@@ -1,5 +1,5 @@
 // Build: benou compile <this-file>   (injects git provenance)
-#import "@local/benou:{{VERSION}}": letter
+#import "@local/benou:{{VERSION}}": *
 
 #show: letter.with(
   uid: "{{UID}}",      // unique ID, generated once by `benou new` (never edit)

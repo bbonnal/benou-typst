@@ -80,9 +80,24 @@ Results are summarised in @tab:meas.
 
 #important[Critical information the reader must not miss.]
 
-#caution[Dangerous operation.]
+#note(title: [Definition])[Any callout takes an optional title.]
 
-#alert(title: [Limitation])[Warnings and limitations, with an optional title.]
+= Icons
+
+Inline, in the current ink and at the current size: #icon("check") done,
+#icon("pending") pending, #icon("cross") dropped. They scale with the text
+they sit in — #text(size: 1.6em)[#icon("git") a heading-sized glyph] — and
+take a fill: #icon("warning", fill: luma(120)).
+
+As table keys — `kv-table` takes pairs when the key is content, not just a
+plain dictionary:
+
+#kv-table((
+  ([#icon("person") Author], [Benou]),
+  ([#icon("calendar") Date], [2026-07-25]),
+  ([#icon("branch") Branch], [main]),
+  ([#icon("legal") Status], [Draft]),
+))
 
 = Code Blocks
 

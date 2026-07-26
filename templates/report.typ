@@ -1,5 +1,5 @@
 // Build: benou compile <this-file>   (injects git provenance; date + stamp)
-#import "@local/benou:{{VERSION}}": report, styled-table, fig, code-block, note
+#import "@local/benou:{{VERSION}}": *
 
 #show: report.with(
   title: "Document Title",

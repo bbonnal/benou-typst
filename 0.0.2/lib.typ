@@ -22,7 +22,10 @@
 #import "components/code.typ": code-block, icode
 
 // Callouts
-#import "components/callouts.typ": callout, note, warning, tip, important, caution, alert
+#import "components/callouts.typ": callout, note, warning, tip, important
+
+// Icons
+#import "components/icons.typ": icon, icons
 
 // Layout helpers
 #import "components/layout.typ": two-column, margin-note, hrule
@@ -32,7 +35,7 @@
 
 // Colors and fonts
 #import "utils/colors.typ": palette, palette-soft, plot-colors, accent-palette, status-color, status-colors
-#import "utils/typography.typ": font-sans, font-mono
+#import "utils/typography.typ": font-sans, font-mono, font-icons
 
 // Git traceability (populated by the `benou` CLI)
 #import "utils/versioning.typ": git-stamp, git-info, has-git

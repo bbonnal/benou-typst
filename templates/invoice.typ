@@ -1,5 +1,5 @@
 // Build: benou compile <this-file>   (injects git provenance)
-#import "@local/benou:{{VERSION}}": invoice
+#import "@local/benou:{{VERSION}}": *
 
 #show: invoice.with(
   kind: "invoice",     // "invoice" or "quote"

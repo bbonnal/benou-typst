@@ -1,5 +1,5 @@
 // Build: benou compile <this-file>   (injects git provenance)
-#import "@local/benou:{{VERSION}}": slides, two-col-slide, highlight-box, speaker-note
+#import "@local/benou:{{VERSION}}": *
 
 #show: slides.with(
   uid: "{{UID}}",      // unique ID, generated once by `benou new` (never edit)

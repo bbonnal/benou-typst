@@ -1,23 +1,28 @@
 // Callout / admonition boxes — grayscale by design.
 //
 // Severity is encoded structurally, not chromatically, so the boxes survive a
-// B&W laser printer and stay cheap to print. Five kinds, each with its own
+// B&W laser printer and stay cheap to print. Four kinds, each with its own
 // silhouette — recognisable in a thumbnail, not just by reading the word.
 // Three axes escalate independently:
 //
 //   kind       enclosure         ground     icon
-//   note       left rule         unfilled   ○  hollow circle
-//   tip        dashed box        unfilled   ✓  check
-//   important  none              filled     ●  solid circle
-//   warning    box + black rule  unfilled   △  hollow triangle
-//   caution    box + title band  filled     ▲  solid triangle
+//   note       left rule         unfilled   outlined i-in-circle
+//   tip        dashed box        unfilled   outlined lightbulb
+//   important  none              filled     filled i-in-circle
+//   warning    box + black rule  unfilled   outlined triangle
 //
-// Circles inform, triangles hazard; hollow is quiet, solid is loud. Every icon
-// is present in Source Sans 3, so it inherits the label's weight instead of
-// silently falling back to a mono font (ℹ and ⚠ are not in the sans and used
-// to arrive from JetBrains Mono / DejaVu at the wrong weight).
+// Circles inform, triangles hazard; hollow is quiet, solid is loud. The icons
+// come from components/icons.typ — one visual family at one stroke weight,
+// which is what makes the outline/filled pair read as a pair.
+//
+// The `stop` tier below (inverted title band) has no named wrapper: the two
+// loudest boxes, `caution` and `alert`, were removed in 0.0.2 because neither
+// said anything `warning` did not already say. The tier stays reachable as
+// `callout(..., tier: "stop")` for the rare document that needs a louder step.
 //
 // Pass `accent: <color>` to opt a single box back into color.
+
+#import "icons.typ": icon as icon-glyph
 
 #let _dashed(paint) = stroke(paint: paint, thickness: 0.5pt, dash: "dashed")
 
@@ -28,42 +33,61 @@
 
 #let _tiers = (
   aside: (
-    fill: none, bar: 2pt + luma(160), outline: none, band: false, label: luma(70),
+    fill: none,
+    bar: 2pt + luma(160),
+    outline: none,
+    band: false,
+    label: luma(70),
   ),
   hint: (
-    fill: none, bar: none, outline: _dashed(luma(155)), band: false, label: luma(70),
+    fill: none,
+    bar: none,
+    outline: _dashed(luma(155)),
+    band: false,
+    label: luma(70),
   ),
   mark: (
-    fill: luma(242), bar: none, outline: none, band: false, label: black,
+    fill: luma(242),
+    bar: none,
+    outline: none,
+    band: false,
+    label: black,
   ),
   frame: (
-    fill: none, bar: 2.5pt + black, outline: 0.5pt + luma(90), band: false, label: black,
+    fill: none,
+    bar: 2.5pt + black,
+    outline: 0.5pt + luma(90),
+    band: false,
+    label: black,
   ),
   stop: (
-    fill: luma(240), bar: none, outline: 0.75pt + black, band: true, label: white,
+    fill: luma(240),
+    bar: none,
+    outline: 0.75pt + black,
+    band: true,
+    label: white,
   ),
 )
 
 // Back-compat: the pre-0.0.2 three-tier names map onto the nearest new tier,
 // by reference so the two sets cannot drift apart.
-#let _tiers = _tiers + (
-  soft: _tiers.aside,
-  strong: _tiers.frame,
-  severe: _tiers.stop,
+#let _tiers = (
+  _tiers
+    + (
+      soft: _tiers.aside,
+      strong: _tiers.frame,
+      severe: _tiers.stop,
+    )
 )
 
-// `size` scales the icon against the label. Source Sans draws the geometric
-// shapes small on the em — the triangles in particular need pushing to hold
-// their own beside bold caps.
+// Icons are named against the registry in components/icons.typ, not spelled
+// as literal glyphs — the whole set is one font at one weight, so no kind
+// needs its own size correction the way the old geometric shapes did.
 #let _callout-defaults = (
-  note:      (tier: "aside", icon: [○], size: 1.0),
-  tip:       (tier: "hint",  icon: [✓], size: 1.0),
-  important: (tier: "mark",  icon: [●], size: 1.0),
-  warning:   (tier: "frame", icon: [△], size: 1.75),
-  caution:   (tier: "stop",  icon: [▲], size: 1.75),
-  // `alert` is retained as an alias of `caution`; it never said anything
-  // `warning` and `caution` did not already say.
-  alert:     (tier: "stop",  icon: [▲], size: 1.75),
+  note: (tier: "aside", icon: "note"),
+  tip: (tier: "hint", icon: "tip"),
+  important: (tier: "mark", icon: "important"),
+  warning: (tier: "frame", icon: "warning"),
 )
 
 #let callout(
@@ -88,11 +112,21 @@
   let band-fill = if coloured { accent } else { black }
   let label-ink = if coloured and not t.band { accent } else { t.label }
 
+  // An icon is either a registry name ("warning"), literal content ([★]) taken
+  // as drawn, or none. The glyph inherits the label's ink and weight, so the
+  // inverted band gets a white icon without being told.
   let the-icon = if icon == auto { defaults.icon } else { icon }
+  let icon-body = if the-icon == none {
+    none
+  } else if type(the-icon) == str {
+    icon-glyph(the-icon)
+  } else {
+    the-icon
+  }
   let the-title = if title == auto { upper(kind) } else { title }
-  let label-body = if the-icon != none and the-title != none {
-    [#text(size: defaults.size * 1em, the-icon)~ #the-title]
-  } else if the-icon != none { the-icon } else { the-title }
+  let label-body = if icon-body != none and the-title != none {
+    [#icon-body#h(0.4em)#the-title]
+  } else if icon-body != none { icon-body } else { the-title }
   let label = if label-body != none {
     text(weight: "bold", size: 0.85em, tracking: 0.09em, fill: label-ink, label-body)
   }
@@ -145,6 +179,3 @@
 #let warning(body, title: auto) = callout(body, kind: "warning", title: title)
 #let tip(body, title: auto) = callout(body, kind: "tip", title: title)
 #let important(body, title: auto) = callout(body, kind: "important", title: title)
-#let caution(body, title: auto) = callout(body, kind: "caution", title: title)
-// Deprecated alias of `caution`, kept so existing documents keep compiling.
-#let alert(body, title: auto) = callout(body, kind: "alert", title: title)

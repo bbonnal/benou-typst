@@ -11,7 +11,7 @@ One file to install, three things to know. After setup you get, in any
 - **`<leader>tc`** — build the real, git-stamped PDF of the current buffer
   via `benou compile` (async; result lands next to the file).
 - **Template snippets** — type `fig`, `grid`, `sub`, `subl`, `tab`, `kv`,
-  `eq`, `note`, `alert`, `code`, `ic`, `qty`, `split`, `bib` and expand.
+  `eq`, `note`, `warn`, `icon`, `code`, `ic`, `qty`, `split`, `bib` and expand.
 
 `benou watch <file>.typ` complements this: the browser preview is for
 writing; the `benou` CLI produces the real PDF with the git stamp injected.
@@ -67,7 +67,8 @@ Notes:
 | `tab`⇥ | Numbered `styled-table` |
 | `kv`⇥ | Instrument/part/operator/conditions block |
 | `eq`⇥ | Numbered display equation with label |
-| `note`⇥ / `alert`⇥ | Callouts |
+| `note`⇥ / `warn`⇥ | Callouts |
+| `icon`⇥ | Icon glyph, name picked from a choice list |
 | `code`⇥ / `ic`⇥ | Captioned listing / inline code chip |
 | `qty`⇥ | SI quantity |
 | `split`⇥ | Wide split-table with status colours |
