@@ -2,6 +2,50 @@
 
 #import "../utils/colors.typ": accent-palette, status-color, get-accent
 
+// Default column widths for a header of n columns, unless the caller supplied
+// its own. An explicit () means "no header, no default".
+//
+// The leading label column takes its natural width and the rest share what is
+// left. The reverse — a leading 1fr — starves that column whenever a later
+// auto column holds prose, because auto claims its content's natural width
+// first and fr only ever divides the remainder: past a paragraph or so the
+// first column collapses to a few characters and overprints its neighbour.
+#let _columns-for(columns, n) = {
+  if columns != () or n == 0 { columns } else { (auto,) + (1fr,) * (n - 1) }
+}
+
+// Shared figure tail. The caller passes the already-built content — including
+// its context block — so a trailing <tab:…> label lands on the figure and
+// @tab:… references resolve. That rules out a `show figure: set block(…)`
+// here: a show rule returns styled content wrapping the figure, and the label
+// would attach to the wrapper instead ("cannot reference styled"). Letting a
+// captioned table break across pages is therefore the layout's job — see the
+// `show figure.where(kind: table)` rule in layouts/. What this can do locally
+// is the opposite, pinning a table whole, since that only styles the body.
+#let _table-figure(content, caption, breakable: true) = {
+  let body = if breakable { content } else { block(breakable: false, content) }
+  if caption != none {
+    figure(body, caption: caption, kind: table, supplement: [Table])
+  } else {
+    body
+  }
+}
+
+// Bold header row, wrapped in table.header so it repeats when the table
+// breaks across pages. Cells are centred on their own while align is auto;
+// once the caller pins an alignment it governs the header too, so a table set
+// to align: left is left-aligned throughout. `align` shadows the built-in
+// inside this scope, hence std.align. Returns an array so call sites can
+// spread it — empty when there is no header.
+#let _header-cells(header, align) = {
+  if header.len() == 0 { return () }
+  let cells = header.map(c => {
+    let cell = text(weight: "bold", c)
+    table.cell(if align == auto { std.align(center, cell) } else { cell })
+  })
+  (table.header(..cells),)
+}
+
 // Status cell. Both call forms work: scell([0.75], "bad") and
 // scell([0.75], status: "bad"). Vocabulary: good/pass, warn, bad/fail.
 #let scell(body, ..args, status: none) = {
@@ -17,19 +61,19 @@
 #let styled-table(
   columns: (),
   header: (),
+  align: auto,
   accent: auto,
   even-fill: auto,
   odd-fill: white,
   stroke: 0.5pt,
   inset: 8pt,
   caption: none,
+  breakable: true,
   ..rows,
 ) = {
-  // The figure must stay outside the context block, so a trailing <tab:…>
-  // label lands on the figure and @tab:… references resolve.
   let content = context {
     let accent = if accent == auto { get-accent() } else { accent }
-    let columns = if columns == () and header.len() > 0 { (1fr,) + (auto,) * (header.len() - 1) } else { columns }
+    let columns = _columns-for(columns, header.len())
     let pal = accent-palette(accent)
     let ef = if even-fill == auto { pal.tint } else { even-fill }
 
@@ -42,17 +86,13 @@
         else if calc.rem(row, 2) == 0 { ef }
         else { odd-fill }
       },
-      align: (col, _) => if col == 0 { left } else { center },
-      ..header.map(c => table.cell(align(center, text(weight: "bold", c)))),
+      align: if align == auto { (col, _) => if col == 0 { left } else { center } } else { align },
+      .._header-cells(header, align),
       ..rows.pos().flatten(),
     )
   }
 
-  if caption != none {
-    figure(content, caption: caption, kind: table, supplement: [Table])
-  } else {
-    content
-  }
+  _table-figure(content, caption, breakable: breakable)
 }
 
 // Key/value table. The data — a dictionary (insertion order preserved) or an
@@ -65,6 +105,7 @@
   stroke: 0.5pt,
   inset: 8pt,
   caption: none,
+  breakable: true,
 ) = {
   let data = if args.pos().len() > 0 { args.pos().first() } else { data }
 
@@ -90,25 +131,23 @@
     )
   }
 
-  if caption != none {
-    figure(content, caption: caption, kind: table, supplement: [Table])
-  } else {
-    content
-  }
+  _table-figure(content, caption, breakable: breakable)
 }
 
 #let status-table(
   columns: (),
   header: (),
+  align: auto,
   accent: auto,
   stroke: 0.5pt,
   inset: 8pt,
   caption: none,
+  breakable: true,
   ..rows,
 ) = {
   let content = context {
     let accent = if accent == auto { get-accent() } else { accent }
-    let columns = if columns == () and header.len() > 0 { (1fr,) + (auto,) * (header.len() - 1) } else { columns }
+    let columns = _columns-for(columns, header.len())
     let pal = accent-palette(accent)
 
     table(
@@ -116,16 +155,13 @@
       stroke: stroke,
       inset: inset,
       fill: (_, row) => if row == 0 { pal.light } else { none },
-      ..header.map(c => table.cell(align(center, text(weight: "bold", c)))),
+      align: align,
+      .._header-cells(header, align),
       ..rows.pos().flatten(),
     )
   }
 
-  if caption != none {
-    figure(content, caption: caption, kind: table, supplement: [Table])
-  } else {
-    content
-  }
+  _table-figure(content, caption, breakable: breakable)
 }
 
 #let wide-table(
@@ -140,6 +176,7 @@
   inset: 6pt,
   font-size: 8pt,
   caption: none,
+  breakable: true,
 ) = {
   let content = context {
     let accent = if accent == auto { get-accent() } else { accent }
@@ -188,11 +225,7 @@
     chunks.join(v(1em))
   }
 
-  if caption != none {
-    figure(content, caption: caption, kind: table, supplement: [Table])
-  } else {
-    content
-  }
+  _table-figure(content, caption, breakable: breakable)
 }
 
 // Wide table, positional form: a wide data table (e.g. one column per
@@ -212,6 +245,7 @@
   cols-per-table: 10,
   accent: auto,
   caption: none,
+  breakable: true,
 ) = wide-table(
   first-column-header: first-col-header,
   headers: headers,
@@ -221,21 +255,24 @@
   cols-per-table: cols-per-table,
   accent: accent,
   caption: caption,
+  breakable: breakable,
 )
 
 #let compact-table(
   columns: (),
   header: (),
+  align: auto,
   accent: auto,
   font-size: 8pt,
   inset: 4pt,
   stroke: 0.5pt,
   caption: none,
+  breakable: true,
   ..rows,
 ) = {
   let content = context {
     let accent = if accent == auto { get-accent() } else { accent }
-    let columns = if columns == () and header.len() > 0 { (1fr,) + (auto,) * (header.len() - 1) } else { columns }
+    let columns = _columns-for(columns, header.len())
     let pal = accent-palette(accent)
 
     set text(size: font-size)
@@ -248,15 +285,11 @@
         else if calc.rem(row, 2) == 0 { pal.tint }
         else { white }
       },
-      align: center,
-      ..header.map(c => table.cell(align(center, text(weight: "bold", c)))),
+      align: if align == auto { center } else { align },
+      .._header-cells(header, align),
       ..rows.pos().flatten(),
     )
   }
 
-  if caption != none {
-    figure(content, caption: caption, kind: table, supplement: [Table])
-  } else {
-    content
-  }
+  _table-figure(content, caption, breakable: breakable)
 }

@@ -153,6 +153,14 @@
     block(above: 1.2em, below: 0.8em, it)
   }
 
+  // A figure is an unbreakable block by default, so a captioned table taller
+  // than the text area overflows the page and prints its caption over the
+  // last rows. The rule belongs here rather than in components/tables.typ:
+  // applied there it would wrap the figure in styled content and a trailing
+  // <tab:…> label would no longer reach it. Individual tables opt out with
+  // breakable: false, which pins the body instead of the figure.
+  show figure.where(kind: table): set block(breakable: true)
+
   // fig-grid cells: "(a) caption" under the panel instead of a full figure line
   show figure.where(kind: "subfigure"): it => subfig-cell(it)
 

@@ -80,6 +80,10 @@
   set text(font: font-sans, size: 11pt, lang: lang)
   set par(justify: false, leading: 0.65em)
 
+  // Captioned tables taller than the text area break instead of overflowing;
+  // see the note in report.typ for why this lives in the layout.
+  show figure.where(kind: table): set block(breakable: true)
+
   // === Letterhead (top of page 1) ===
   letterhead(logo: logo, sender-name: sender-name, sender-address: sender-address, sender-phone: sender-phone, sender-email: sender-email, sender-url: sender-url)
 

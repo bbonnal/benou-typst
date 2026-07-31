@@ -50,6 +50,10 @@
   set list(indent: 0.5em, body-indent: 0.3em, spacing: 0.8em)
   set enum(indent: 0.5em, body-indent: 0.3em, spacing: 0.4em)
 
+  // Captioned tables taller than the text area break instead of overflowing;
+  // see the note in report.typ for why this lives in the layout.
+  show figure.where(kind: table): set block(breakable: true)
+
   show heading.where(level: 1): it => {
     v(0.35em)
     stack(dir: ttb, spacing: 4pt,
