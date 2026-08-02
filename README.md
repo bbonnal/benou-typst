@@ -378,8 +378,8 @@ ln -s ~/.local/share/typst/packages/local/benou/benou ~/.local/bin/benou
 LSP (completion, diagnostics, typstyle formatting), `<leader>tv` live browser
 preview with cursor sync, `<leader>tp` to pin the main file, `<leader>tc` to
 build the git-stamped PDF via the `benou` CLI, and the template
-snippets (`fig`, `grid`, `tab`, `kv`, `eq`, `note`, `warn`, `icon`, …). Requires
-neovim ≥ 0.11.
+snippets (`fig`, `grid`, `tab`, `kv`, `eq`, `note`, `warn`, `tip`, `imp`,
+`icon`, …). Requires neovim ≥ 0.11.
 
 ```sh
 ln -s ~/.local/share/typst/packages/local/benou/editors/nvim/benou-typst.lua \
