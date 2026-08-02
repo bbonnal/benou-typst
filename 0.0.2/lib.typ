@@ -16,7 +16,7 @@
 #import "components/tables.typ": styled-table, kv-table, status-table, wide-table, split-table, compact-table, scell
 
 // Figures
-#import "components/figures.typ": fig, subfig, fig-grid, side-by-side
+#import "components/figures.typ": fig, subfig, fig-grid, side-by-side, schematic
 
 // Code
 #import "components/code.typ": code-block, icode

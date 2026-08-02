@@ -10,9 +10,9 @@ One file to install, three things to know. After setup you get, in any
   editor to that spot. Rebuilds on every keystroke; no `benou` CLI involved.
 - **`<leader>tc`** — build the real, git-stamped PDF of the current buffer
   via `benou compile` (async; result lands next to the file).
-- **Template snippets** — type `fig`, `grid`, `sub`, `subl`, `tab`, `kv`,
-  `eq`, `note`, `warn`, `tip`, `imp`, `icon`, `code`, `ic`, `qty`, `split`,
-  `bib` and expand.
+- **Template snippets** — type `fig`, `grid`, `sub`, `subl`, `sch`, `schg`,
+  `tab`, `kv`, `eq`, `note`, `warn`, `tip`, `imp`, `icon`, `code`, `ic`, `qty`,
+  `split`, `bib` and expand.
 
 `benou watch <file>.typ` complements this: the browser preview is for
 writing; the `benou` CLI produces the real PDF with the git stamp injected.
@@ -65,6 +65,7 @@ Notes:
 | `fig`⇥ | Captioned figure block, label included |
 | `grid`⇥ | Two-panel figure grid with auto-lettered subfigures |
 | `sub`⇥ / `subl`⇥ | Extra grid cell / labelled grid cell (referenceable as `@fig:x-a`) |
+| `sch`⇥ / `schg`⇥ | Schematic figure / two-panel schematic grid — `schematic()` holds 1px strokes at one weight; `scale()` cannot |
 | `tab`⇥ | Numbered `styled-table` |
 | `kv`⇥ | Instrument/part/operator/conditions block |
 | `eq`⇥ | Numbered display equation with label |

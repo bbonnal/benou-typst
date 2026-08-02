@@ -176,6 +176,52 @@ See @fig:plot.
 // With explicit width
 #fig(image("photo.jpg"), caption: [A photo.], width: 70%)
 
+// SCALING A SCHEMATIC BY A FIXED FACTOR (1px lines -> 3px lines)
+//
+// Do NOT reach for `scale()` here — it does not hold line width constant, which
+// is the whole point. `width: auto` means "natural size, shrunk to fit the
+// container", and `scale(f)` lays its child out in region ÷ f, so any image
+// wider than region ÷ f is shrunk by f then scaled back up — landing at
+// container width for EVERY f. Two consequences, both silent:
+//   1. the factor stops mattering: at a 451pt text block, scale 300% and 200%
+//      both render 451 x 281.875pt, byte-identical (true scaling survives only
+//      while f <= region / natural-width, so small factors do work);
+//   2. worse, the EFFECTIVE factor becomes container ÷ natural-width, which
+//      differs per file — so two schematics both drawn with 1px lines come out
+//      at different weights. Measured, same 217pt cell, both at scale 300%:
+//      a 100px-wide canvas gave 2.160pt, a 400px-wide one gave 0.600pt.
+//
+// Use `schematic` instead: it measures true natural size and sets an explicit
+// width, which defeats shrink-to-fit. Default factor is 3. It takes the image,
+// not a path — like fig() and subfig() (a path inside the package would resolve
+// against the package, not your document).
+#fig(schematic(image("schematic.svg")), caption: [x3, canvas size irrelevant.])
+#fig-grid(
+  subfig(schematic(image("a.svg")), caption: [Left.]),
+  subfig(schematic(image("b.svg"), factor: 2), caption: [Right.]),
+  caption: [Both panels — but see the factor caveat below.],
+)
+// Verified: 100px and 400px canvases both render a 1px stroke at 2.28pt through
+// schematic() — identical, inside fig-grid cells included.
+
+// Doing it by hand instead, if you want no helper: SVG px are read at 96 dpi
+// (1px = 0.75pt), so natural width = viewBox × 0.75pt and a factor-N width is
+// viewBox × 0.75pt × N. A 400px viewBox at x3 = 900pt.
+#fig(image("schematic.svg", width: 900pt), caption: [x3 of a 400px viewBox.])
+
+// NOW overflow is real and still silent: a true x3 of a 400px viewBox is 900pt
+// against a 451pt text block (A4 − 1in margins) and runs off the page with no
+// warning. A flat x3 only fits if the viewBox is <= 200px wide, and <= 95px per
+// cell in a 2-up fig-grid. Note the tension: dropping `factor:` on the figures
+// that don't fit puts their line weight back out of step with the rest, which is
+// the thing schematic() exists to prevent — so the real fix is one canvas
+// convention at drawing time, and a single factor for the whole document.
+// A 1px stroke lands at 2.25pt under x3; benou's own rules are all 0.5pt.
+
+// `reflow: true` matters whenever you DO use scale() (on non-image content):
+// without it the layout reserves the unscaled box — 187.5pt while the ink runs
+// 562.5pt tall — and the art overprints whatever follows.
+
 // Related panels → ONE figure number + a joint caption. Each cell is a
 // `subfig`, auto-lettered (a), (b), … (the counter resets per grid). To
 // reference a single panel, write that cell as a content block with a label —

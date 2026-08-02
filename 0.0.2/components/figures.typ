@@ -4,10 +4,65 @@
 //   subfig(body, caption:)            a cell of fig-grid; auto "(a)", "(b)", …
 //   fig-grid(..cells, columns:, caption:, gutter:)
 //                                     ONE numbered figure containing a grid
+//   schematic(image(..), factor:)     image at a fixed multiple of its natural
+//                                     size, so 1px strokes keep one weight
 //
 // A grid cell written as a content block can carry a label —
 // `[#subfig(image(..), caption: [..]) <fig:x-a>]` — and @fig:x-a renders
 // "Figure 3(a)" (wired up by the show rules in the report layout).
+
+// An image rendered at a fixed multiple of its natural size — for line drawings
+// where the *stroke weight* has to stay constant across figures, not the width.
+// SVG px are read at 96 dpi (1px = 0.75pt), so the default factor 3 puts a 1px
+// stroke at 2.25pt in every schematic, whatever canvas it was drawn on.
+//
+// Do not reach for `scale()` to do this; it cannot. `image(width: auto)` means
+// "natural size, shrunk to fit the container", and `scale(f)` lays its child out
+// in region ÷ f — so any image wider than region ÷ f is shrunk by f and then
+// scaled back up, landing at container width for *every* f. The effective factor
+// silently becomes container ÷ natural-width, which differs per file: measured in
+// one 217pt fig-grid cell at scale(300%), a 100px-wide canvas rendered its 1px
+// stroke at 2.160pt while a 400px-wide one rendered 0.600pt. An explicit width
+// defeats shrink-to-fit, which is what this does.
+//
+// Caveat: a true factor-3 figure is 2.25pt × canvas-px wide, so it only fits the
+// report text block (451pt = A4 − 1in margins) if the canvas is <= 200px wide,
+// and roughly <= 95px per cell in a 2-up fig-grid. Overflow is silent — Typst
+// does not warn. Either draw to one canvas convention or pass `factor:`.
+//
+// Takes the image itself, not a path — like fig() and subfig() do. A path would
+// resolve relative to *this* file rather than the calling document, so
+// `schematic(image("assets/figures/x.svg"))` is the correct form.
+#let schematic(body, factor: 3) = {
+  // Guard the easy mistake. Handed a path string, the old code silently
+  // *typeset the path as text* inside the figure and compiled clean, which is
+  // far worse than failing. Checked outside the context block so it errors at
+  // once rather than lazily at layout.
+  if type(body) == str {
+    panic(
+      "schematic() takes the image, not a path — write "
+        + "schematic(image(\"" + body + "\")). "
+        + "A path resolved inside the package would look for the file next to "
+        + "figures.typ, not next to your document.",
+    )
+  }
+  if type(body) != content {
+    panic("schematic() expects content, got " + str(type(body)) + ".")
+  }
+
+  context {
+    // Measure with any ambient `set image` neutralised: fig-grid puts
+    // `width: 100%` on its cells, and measure() runs in an unbounded region,
+    // where 100% resolves to 0pt and would collapse the figure to nothing.
+    let natural = measure({
+      set image(width: auto, height: auto)
+      body
+    })
+    // The nearer set rule wins over any ambient one, so this survives fig-grid.
+    set image(width: factor * natural.width)
+    body
+  }
+}
 
 #let fig(
   body,

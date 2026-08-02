@@ -22,6 +22,29 @@
       "$0"
     ]
   },
+  "Schematic figure (fixed scale)": {
+    "prefix": "sch",
+    "description": "Line drawing at a fixed multiple of natural size — keeps 1px strokes at one weight across figures (do not use scale())",
+    "body": [
+      "#fig(",
+      "  schematic(image(\"assets/figures/${1:name}.svg\"), factor: ${2:3}),",
+      "  caption: [${3:Caption.}],",
+      ") <fig:$1>",
+      "$0"
+    ]
+  },
+  "Schematic grid (2 panels)": {
+    "prefix": "schg",
+    "description": "Two line drawings under one figure number, both at the same fixed scale",
+    "body": [
+      "#fig-grid(",
+      "  subfig(schematic(image(\"assets/figures/${1:left}.svg\"), factor: ${2:3}), caption: [${3:Left panel.}]),",
+      "  subfig(schematic(image(\"assets/figures/${4:right}.svg\"), factor: $2), caption: [${5:Right panel.}]),",
+      "  caption: [${6:What the pair shows together.}],",
+      ") <fig:${7:pair}>",
+      "$0"
+    ]
+  },
   "Subfigure cell": {
     "prefix": "sub",
     "description": "One fig-grid cell",
