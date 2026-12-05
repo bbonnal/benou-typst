@@ -1,0 +1,12 @@
+[package]
+name = "benou"
+version = "0.0.3"
+entrypoint = "lib.typ"
+authors = ["Benou"]
+license = "MIT"
+description = "Simple Typst document library — reports, slides, letters, CVs, and invoices"
+# Minimum typst. 0.13 is where `image()` began accepting raw bytes, which is how
+# the layouts embed the vendored default logo. Without this field a newer
+# compiler's behaviour change surfaces as a puzzling error inside a layout
+# instead of "this package needs typst >= X".
+compiler = "0.13.0"

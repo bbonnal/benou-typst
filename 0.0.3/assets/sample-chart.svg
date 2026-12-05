@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 250">
+  <rect width="400" height="250" fill="white"/>
+  <line x1="50" y1="200" x2="350" y2="200" stroke="#333" stroke-width="1.5"/>
+  <line x1="50" y1="50" x2="50" y2="200" stroke="#333" stroke-width="1.5"/>
+  <rect x="62.5" y="134.375" width="50" height="65.625" fill="#2C5AA0" rx="3"/>
+  <text x="87.5" y="218" text-anchor="middle" font-size="12" fill="#333">Q1</text>
+  <text x="87.5" y="129.375" text-anchor="middle" font-size="11" fill="#333">35%</text>
+  <rect x="137.5" y="102.5" width="50" height="97.5" fill="#3A7BD5" rx="3"/>
+  <text x="162.5" y="218" text-anchor="middle" font-size="12" fill="#333">Q2</text>
+  <text x="162.5" y="97.5" text-anchor="middle" font-size="11" fill="#333">52%</text>
+  <rect x="212.5" y="110.0" width="50" height="90.0" fill="#5B9BD5" rx="3"/>
+  <text x="237.5" y="218" text-anchor="middle" font-size="12" fill="#333">Q3</text>
+  <text x="237.5" y="105.0" text-anchor="middle" font-size="11" fill="#333">48%</text>
+  <rect x="287.5" y="66.875" width="50" height="133.125" fill="#1a5276" rx="3"/>
+  <text x="312.5" y="218" text-anchor="middle" font-size="12" fill="#333">Q4</text>
+  <text x="312.5" y="61.875" text-anchor="middle" font-size="11" fill="#333">71%</text>
+  <text x="200.0" y="20" text-anchor="middle" font-size="14" font-weight="bold" fill="#333">Quarterly Performance</text>
+</svg>
